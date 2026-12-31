@@ -1,0 +1,47 @@
+name: Validate launcher
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Portable core
+        run: |
+          cmake -S . -B build/core -DSA_CORE_ONLY=ON
+          cmake --build build/core --config Release --parallel 3
+          ctest --test-dir build/core -C Release --no-tests=error --output-on-failure
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libarchive-dev libgl-dev libxkbcommon-dev
+      - if: runner.os == 'macOS'
+        run: |
+          brew install libarchive
+          echo "LibArchive_ROOT=$(brew --prefix libarchive)" >> "$GITHUB_ENV"
+      - if: runner.os == 'Windows'
+        run: |
+          vcpkg install "libarchive[lzma]:x64-windows"
+          "CMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" >> $env:GITHUB_ENV
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ runner.os == 'macOS' && '6.12.1' || '6.8.3' }}
+      - name: Build and verify
+        shell: bash
+        run: |
+          cmake -S . -B build/desktop
+          cmake --build build/desktop --config Release --parallel 3
+          cmake --build build/desktop --target catalog_tool --config Release
+          for label in workflow transaction presentation; do
+            ctest --test-dir build/desktop -C Release -L "$label" --no-tests=error --output-on-failure
+          done
+          for scale in 1 1.5; do
+            SA_CAPTURE_DIR="$PWD/build/screens/$scale" QT_SCALE_FACTOR="$scale" ctest --test-dir build/desktop -C Release -R '^replay$' --no-tests=error --output-on-failure
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: previews-${{ matrix.os }}
+          path: build/screens/

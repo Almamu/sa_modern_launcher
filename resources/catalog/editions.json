@@ -1,0 +1,1 @@
+{"pc/1.0-us":{"depends":"","path":"pc/1.0-us.json","platform":"PC","revision":"1.0 US"},"ps2/sles-52541-1.03":{"depends":"pc/1.0-us","path":"ps2/sles-52541-1.03.json","platform":"PS2","revision":"SLES-52541 1.03"},"schema":1}

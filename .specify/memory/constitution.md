@@ -1,3 +1,13 @@
+<!--
+Sync Impact Report
+Version change: 2.3.0 → 3.0.0
+Modified principles: X. User Interface Planning and Validation →
+X. User Interface Specification and Validation.
+Added sections: none.
+Removed sections: none.
+Deferred items: none.
+-->
+
 # sa_modern Launcher Constitution
 
 ## Core Principles
@@ -105,6 +115,27 @@ and MUST NOT replace package-owned files through its self-updater. This preserve
 package manager's record of installed files and versions. Game updates and local builds
 remain governed by Principles II and VII.
 
+### X. User Interface Specification and Validation
+
+During `$speckit-specify`, every new or changed user interface MUST be designed and
+visually reviewed, including individual controls, messages, and transient states. The spec MUST
+include or link to labeled mockups or prototypes for each affected operating system. Shared
+interfaces require Windows, Linux, and macOS views. Linux views MUST identify the desktop
+environment shown so reviewers can assess its conventions.
+
+The guides MUST show each affected state with representative text, layout, controls, and
+available actions, including progress, warnings, errors, and recovery where applicable.
+The specification MUST define acceptance criteria for each state and platform. A project
+maintainer MUST validate the guides against those criteria and platform conventions,
+then record approval in the specification with the reviewer's name, date, and approved
+design revision.
+
+Until every affected state and platform has recorded approval, the specification MUST
+remain pending UI review. Contributors MUST NOT mark it ready for planning, invoke
+`$speckit-plan`, or start planning by other means. If the design changes, contributors
+MUST update the specification and obtain fresh approval for the affected views before
+planning or implementation continues.
+
 ## Installation and Launch Criteria
 
 For supported releases and builds from `main`, the project MUST document the compatible
@@ -118,6 +149,11 @@ Changes to setup, builds, installation, update, repair, launch, or platform inte
 reproducible checks for the affected workflows. Run them on each affected platform and
 record the operating system, starting state, expected outcome, and observed result.
 
+- Before accepting any UI change, reviewers MUST compare screenshots of the running
+  interface on each affected platform with the approved guides. Verify legibility,
+  layout at supported display scales, keyboard navigation, visible focus, and platform
+  conventions. Record evidence and results for each state and platform in the pull request.
+  Acceptance MUST wait until failed checks pass and any design deviations receive approval.
 - Before each launcher release, verify setup, installation, update, repair, and launch on
   Windows, Linux, and macOS. Check asset selection, executable permissions, storage locations,
   and desktop interactions against each platform's conventions.
@@ -168,4 +204,4 @@ Use a major version for incompatible changes to principles or governance, a mino
 for new principles or materially expanded guidance, and a patch version for clarifications
 that leave obligations unchanged.
 
-**Version**: 2.2.0 | **Ratified**: 2026-12-31 | **Last Amended**: 2026-12-31
+**Version**: 3.0.0 | **Ratified**: 2026-12-31 | **Last Amended**: 2026-12-31
