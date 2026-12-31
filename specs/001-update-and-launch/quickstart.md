@@ -98,6 +98,11 @@ connectivity, explicit local play when safe, and no play action with a missing e
 After a launch refusal, restore permissions and retry without redownloading.
 
 Record OS, CPU, display scale, start and target versions, elapsed times, expected and
-observed outcomes. Ask five players to explain the warning and options without help.
-At least four must identify the uncertainty and safe choices. Treat missing platform
-runs as outstanding evidence, never as passes.
+observed outcomes. Treat missing platform runs as outstanding evidence.
+
+### Deferred player walkthrough
+
+Once five players are available, use the [answer sheet](evidence/player.txt)
+and [facilitator instructions](evidence/warnings.md#facilitator-instructions).
+Ask each player to explain the warning and options without help.
+At least four must identify the uncertainty and safe choices.

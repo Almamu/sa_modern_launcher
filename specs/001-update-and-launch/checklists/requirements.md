@@ -42,5 +42,4 @@
 
 - All 75 views are approved for implementation. See [Maintainer decision](../spec.md#maintainer-decision).
 
-- Review covers the specification. Platform tests and player walkthroughs remain to be run
-  during implementation.
+- [Platform results](../evidence/acceptance.md) are recorded. The [player walkthrough](../evidence/warnings.md#player-walkthrough-record) is deferred until five players are available.

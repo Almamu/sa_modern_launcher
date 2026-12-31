@@ -27,6 +27,9 @@ at 29,801 ms.
 
 ## Player walkthrough record
 
+Deferred on 2026-12-31 until five players are available. The measurements
+above cover warning behavior and timing. Comprehension remains unmeasured.
+
 Use the [walkthrough](../quickstart.md#live-smoke-test) without coaching.
 Record the player's explanation of version uncertainty and available actions
 before scoring. A pass requires both parts. Leave unobserved results blank.

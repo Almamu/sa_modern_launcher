@@ -130,7 +130,7 @@ No real update or installation is required.
 - [X] T054 [US3] Implement a monotonic S01 deadline in src/runtime/runner.cpp. Emit uncertainty within 30 seconds independent of network activity, cancel abandoned operations and prevent late results from changing a new attempt.
 - [X] T055 [US3] Apply the ordered precedence table in spec.md. Resolve unknown versions in src/core/session.cpp. Use S07 for playable remote failure, S08 for playable local uncertainty with a known remote, S09 for combined failure and S09b for unfinished inspection. Forbid automatic updates or launch, revalidate before explicit local play and restart checks on Retry.
 - [X] T056 [US3] Map S07–S09 and S09b timeout wording in src/presentation/presenter.cpp and bind Retry, Play installed and Close through src/desktop/window.cpp. Keep the action set driven by snapshots and distinguish offline uncertainty from failed installation.
-- [X] T057 [US3] Run automated disconnected, missing executable, changed-before-play and reconnect scenarios from specs/001-update-and-launch/quickstart.md. Record warning latency and walkthrough instructions in specs/001-update-and-launch/evidence/warnings.md. Reserve the player measurements for T062.
+- [X] T057 [US3] Run automated disconnected, missing executable, changed-before-play and reconnect scenarios from specs/001-update-and-launch/quickstart.md. Record warning latency and walkthrough instructions in specs/001-update-and-launch/evidence/warnings.md. Reserve the player measurements for T063.
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
@@ -141,7 +141,13 @@ player evidence remains open.
 - [X] T059 [P] Validate core-only builds without Qt or libarchive and full desktop builds with the three CTest labels in .github/workflows/validate.yml on Windows, Linux and macOS. Fail on missing tests and keep live game files out of automation.
 - [X] T060 [P] Document the launcher matrix, PC and PS2 eligibility, per-release profiles, asset inventory rules, launch commands, known conflicts and fingerprint refresh steps in docs/release-compatibility.md against specs/001-update-and-launch/contracts/release.md.
 - [X] T061 Capture all 22 running states and three UI 02 variants on Windows 11, Linux GNOME and macOS at standard and enlarged scale. Index screenshots and keyboard, focus, wrapping and close results in specs/001-update-and-launch/evidence/ui.md against specs/001-update-and-launch/ui/review.html. Reopen changed designs for maintainer approval before continuing.
-- [ ] T062 Require four of five players to identify uncertainty and safe choices. Execute the five-player walkthrough and live smoke checks on all three platforms from specs/001-update-and-launch/quickstart.md and consolidate SC-001–SC-005 evidence in specs/001-update-and-launch/evidence/acceptance.md. Include OS, CPU, scale, versions, timings, file preservation and unresolved failures. Require complete evidence and link it in the PR to develop.
+- [X] T062 Execute the [live smoke checks](quickstart.md#live-smoke-test) on all three platforms. Consolidate SC-001–SC-005 in the [acceptance record](evidence/acceptance.md), including OS, CPU, scale, versions, timings, file preservation and unresolved failures. Include the evidence link in the PR draft for develop.
+
+When opening the PR to develop, include the acceptance record and UI comparison from the draft. Keep unresolved checks visible in the PR.
+
+### Deferred player validation
+
+- [ ] T063 Once five players are available, run the [unaided walkthrough](evidence/warnings.md#player-walkthrough-record) and update [SC-003](evidence/acceptance.md). At least four of five must identify version uncertainty and available safe choices. No players were available on 2026-12-31.
 
 ## Dependencies & Execution Order
 

@@ -193,6 +193,10 @@ Before accepting the implemented UI, reviewers must compare screenshots from eac
 platform with the approved guides and record results in the pull request. Resolve
 failed checks and obtain approval for design changes before acceptance.
 
+On 2026-12-31 Almamu approved the appearance of the implemented UI at
+`a20947b`. The [visual comparison](evidence/ui.md#client-area-comparison-on-2026-12-31)
+records the S09 and S10 wording differences and limits of screenshot review.
+
 ## Requirements *(mandatory)*
 
 ### Functional Requirements
@@ -257,8 +261,10 @@ failed checks and obtain approval for design changes before acceptance.
   within one second of transfer starting and see it advance before completion. No game
   starts during download or installation.
 - **SC-003** — Every simulated failed check produces a warning within 30 seconds.
-  In a walkthrough, at least four of five players can explain whether their version
-  was verified and identify their available choices without assistance.
+  Player comprehension is deferred until five players are available. At that point,
+  at least four of five must explain whether their version was verified and identify
+  their available choices without assistance. Track this separately from the
+  timing requirement for the initial implementation.
 - **SC-004** — Across all failure scenarios, zero incomplete copies launch, zero
   protected files change, and zero launcher update files appear outside the working folder.
   After recovery, a successful retry starts the intended game once.

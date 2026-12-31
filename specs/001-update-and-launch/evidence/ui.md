@@ -66,7 +66,7 @@ done
 On Windows use the corresponding .exe files and PowerShell environment
 variables. Use the Release subdirectory for multi-configuration generators.
 Confirm native window controls, Alt+F4 or Command+Q, physical keyboard focus,
-and the actual monitor scale during manual review. The maintainer’s cross-platform visual comparison remains outstanding.
+and the actual monitor scale during manual review.
 
 ## Client-area comparison on 2026-12-31
 
@@ -82,6 +82,7 @@ captures at full size. This review covers the layout visible in the captures.
 | S09, S09b | Both block play. S09 names the executable to check and asks for file restoration. The guide describes the executable as missing. |
 | S10–S19, S21–S22, S21b, S21c | Error indicators, recovery instructions and two actions remain visible. S10 names the executable and omits the guide's suggestion to run from another folder. |
 
-Review the S09 and S10 wording differences with the maintainer. Windows and
+Almamu approved the appearance of the implemented UI on 2026-12-31 after
+the S09 and S10 wording differences were reported. Windows and
 macOS used dark palettes. Check foreground GNOME text and control contrast,
 native decorations and physical keyboard behavior before signing off.
