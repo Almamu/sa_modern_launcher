@@ -32,6 +32,13 @@ int main() {
     for (auto name : {"models/gta3.img", "models/gta_int.img", "data/gta.dat"})
         CHECK(QFile::copy(path, root + "/" + name));
     auto a = edition(root, false);
+    for (auto leaf : {"extra.txd", "extra.dff", "plugin.asi", "save.b", "private.ini"}) {
+        QFile extra(root + "/" + leaf);
+        CHECK(extra.open(QFile::WriteOnly));
+        CHECK(extra.write("MZ") == 2);
+    }
+    CHECK(!a.contains("extra.txd"));
+    CHECK(!a.contains("plugin.asi"));
     CHECK(edition(root, false) == a);
     CHECK(!trustedInventory({}, {}));
     CHECK(!trustedInventory(a, readJson(root + "/missing-receipt.json")["files"].toObject()));
@@ -52,4 +59,5 @@ int main() {
             CHECK(f.phase == Phase::Unsafe);
         }
     }
+    return 0;
 }

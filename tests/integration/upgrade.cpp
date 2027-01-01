@@ -1,9 +1,34 @@
+#include "../support/package_fixture.hpp"
 #include "adapters/network.hpp"
 #include "adapters/platform/root.hpp"
 #include "adapters/update.hpp"
 using namespace sa;
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
+    if (app.arguments().contains("--synthetic")) {
+        QFile child(app.applicationFilePath());
+        CHECK(child.open(QFile::ReadOnly));
+        auto program = child.readAll();
+        for (auto state : {fixture::State::Base, fixture::State::Manual}) {
+            fixture::Installation f(state);
+            CHECK(QDir().mkpath(f.runtime));
+            Store store(f.runtime);
+            Inspection local;
+            Snapshot s;
+            auto hash = hashFile(f.source + "/data/gta.dat");
+            for (auto tag : {"v8.9.0", "v8.10.0"}) {
+                fixture::Package p(f.library, tag, platform(), fixture::Fault::None, program);
+                Release r{tag, p.name.toStdString(), "sha256:" + p.digest.toStdString()};
+                r.platform = platform().toStdString();
+                local = activate(store, local, r, p.path, p.digest, s, [](Snapshot) {}, false);
+                CHECK(local.game.playable() && local.game.tag == tag && !store.pending());
+                CHECK(hashFile(f.source + "/data/gta.dat") == hash);
+                CHECK(hashFile(p.path) == p.digest);
+                CHECK(inspect(f.runtime, false, local.inventory, tag).game.playable());
+            }
+        }
+        return 0;
+    }
     if (argc != 3)
         return 2;
     auto root = QFileInfo(app.arguments()[1]).canonicalFilePath();
@@ -13,7 +38,7 @@ int main(int argc, char **argv) {
         store.recover();
         auto before = inspect(root, false);
         auto name = app.arguments()[2];
-        if (!before.game.playable() || before.game.tag != "v0.4.0")
+        if (!before.game.playable())
             return 3;
         auto release = discover(readJson(name + "/meta.json"), platform());
         if (decide(before.game, release, false) != Phase::Download)
@@ -23,13 +48,16 @@ int main(int argc, char **argv) {
         if (!sums.open(QFile::ReadOnly))
             return 5;
         auto archive = name + "/" + q(release.asset);
-        if (hashFile(archive) != expectedDigest(sums.readAll(), q(release.asset)))
+        const auto digest = expectedDigest(sums.readAll(), q(release.asset));
+        if (hashFile(archive) != digest ||
+            (!release.digest.empty() && q(release.digest) != "sha256:" + digest))
             return 6;
+        release.digest = "sha256:" + digest.toStdString();
         if (!QFile::copy(archive, store.base + "/download"))
             return 7;
         Snapshot s;
         auto updated = apply(store, before, release, s, [](Snapshot) {}, false);
-        auto again = inspect(root, false);
+        auto again = inspect(root, false, updated.inventory, q(release.tag));
         if (decide(updated.game, release, false) != Phase::Starting ||
             decide(again.game, release, false) != Phase::Starting)
             return 8;

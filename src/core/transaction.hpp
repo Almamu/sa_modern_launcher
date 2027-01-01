@@ -1,4 +1,5 @@
 #pragma once
+#include "inventory.hpp"
 #include <map>
 #include <string>
 namespace sa {
@@ -10,6 +11,9 @@ struct Change {
 };
 struct Transaction {
     std::string id, root;
+    std::string rootIdentity;
+    Receipt previous{};
+    Inventory target;
     std::map<std::string, Change> files;
     bool committed = false;
     static std::string backupPath(const std::string &path) {

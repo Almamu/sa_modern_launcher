@@ -21,19 +21,24 @@ QString platform() {
                                         : cpu);
 #endif
 }
-bool launch(QString root, QString exe) {
+bool launch(QString root, QString exe, QString source, bool windowed) {
+    if (!QDir::isAbsolutePath(source) || !QFileInfo(source).isDir() ||
+        QFileInfo(source).canonicalFilePath() != source || root == source)
+        return false;
     QFileInfo file(root + "/" + exe);
     if (!safeName(exe) || !file.isFile() || !file.isExecutable() ||
         file.canonicalFilePath() != file.absoluteFilePath())
         return false;
     QProcess child;
     child.setProgram(file.absoluteFilePath());
-    child.setWorkingDirectory(root);
+    child.setWorkingDirectory(source);
     auto env = QProcessEnvironment::systemEnvironment();
     env.remove("GTASA_DATA");
+    if (windowed)
+        env.insert("GTASA_PORT_WINDOWED", "1");
     child.setProcessEnvironment(env);
 #ifndef Q_OS_WIN
-    child.setArguments({"--data", root});
+    child.setArguments({"--data", source});
 #endif
     return child.startDetached();
 }

@@ -81,6 +81,8 @@ int main() {
         };
         put(root + "/other", "neighbor");
         auto neighbor = hashFile(root + "/other");
+        put(root + "/retained.zip", "verified");
+        const auto retained = hashFile(root + "/retained.zip");
         put(root + "/datafile", "before");
         put(store.stage + "/datafile", "after");
         auto old = hashFile(root + "/datafile");
@@ -123,6 +125,7 @@ int main() {
             store.recover();
             CHECK(!store.pending());
             CHECK(hashFile(root + "/other") == neighbor);
+            CHECK(hashFile(root + "/retained.zip") == retained);
             CHECK(hashFile(root + "/datafile") == ((crash == 4 || crash == 7) ? fresh : old));
         } catch (Failure f) {
             CHECK(crash == 3);
@@ -130,4 +133,19 @@ int main() {
             CHECK(hashFile(store.backup + "/datafile") == old);
         }
     }
+    QTemporaryDir d;
+    auto root = QFileInfo(d.path()).canonicalFilePath() + "/runtime";
+    CHECK(QDir().mkdir(root));
+    Store stale(root);
+    stale.prepare();
+    CHECK(QDir().rename(root, root + ".old"));
+    CHECK(QDir().mkdir(root));
+    CHECK(QDir().rename(root + ".old/.sa_modern_launcher", stale.base));
+    try {
+        stale.recover();
+        CHECK(false);
+    } catch (Failure f) {
+        CHECK(f.phase == Phase::RecoveryFailed);
+    }
+    return 0;
 }

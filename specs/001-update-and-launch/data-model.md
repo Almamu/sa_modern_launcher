@@ -2,59 +2,78 @@
 
 | Record | Fields and invariants |
 | --- | --- |
-| Session | Fixed canonical startup root and directory identity, host OS and supported CPU, attempt number, active operation, check deadline, close request, launch latch. One writer per root. |
-| Local game | Base markers, executable path and architecture, permissions, required runtime files, known conflicts, optional version and evidence. Playability is separate from version confidence. |
-| Release | Numeric version triple, original tag, release ID, compatible asset ID, exact name, optional byte count, SHA-256. Pin to the same release for one attempt. |
-| Inventory | One normalized root-relative path per entry, type, size, digest, executable mode, required/optional role and source version. No duplicates under host comparison rules. |
-| Receipt | Schema version, installed release and architecture, archive digest and verified inventory. Written as part of commit. Invalid or stale evidence cannot grant ownership. |
+| Session | Pinned source and authorized destination identities, host OS and supported CPU, attempt number, active operation, lookup deadline and last byte time, close request, launch latch. One writer per root. |
+| Base source | Selected source, edition, required relative paths, optional PS2 groups and actual file observations. Clean, modified, missing and incompatible are distinct. |
+| Release | Numeric version, tag, release and asset IDs, platform, architecture, exact asset name, byte count and checksum. Pin for the attempt. |
+| Storage profile | Distribution, mode, owner, installation ID, relative portable roots or native per-user roots, settings revision. Working directory is discovery input only. |
+| Preferences | Original source, optional portable subdirectory, compatible build and typed launch options. Separate saved and draft values. |
+| Library entry | Release identity, immutable package bytes, sums, independently confirmed identity, descriptive imported metadata and verification status. Many entries per installation. No automatic eviction. |
+| Trust reference | Independent user and host binding, verified release identity and expected inventory digest. Never transferred. Unavailable proof requires revalidation. |
+| Transfer | Operation ID, archive-only export, import, migration or portable export, selected identities, pinned destination, required bytes, progress, verified entries and publication status. |
+| Runtime inventory | Derived from the verified archive. Keys are normalized relative paths within runtime. Values include type, size, digest, mode and permitted link target. |
+| Receipt | Schema, root identity, committed transaction ID, release identity, archive digest and runtime inventory reference. Persist evidence after verification. Never use as sole overwrite authority. |
 | Transaction | Unique ID, root identity, old receipt, target inventory, planned creates/replacements, backup references, per-entry intent and completion, final commit marker. |
 | Snapshot | Attempt, sequence, semantic phase or problem, safe display parameters, optional received/total bytes and allowed commands. No translated text, widgets or callbacks. |
 
-## Catalog records
-
-[Edition profiles](contracts/catalog.md) relate one base to optional replacements and
-one release inventory per platform and architecture. File decisions contain source,
-destination, expected old and new digest, action (skip, create, replace or block)
-and reason. A blocked decision prevents all live mutations.
-
 ## Identity and playability
 
-Validate PC 1.0 US and optional PS2 groups via the catalog and runtime prerequisites from the [release contract](contracts/release.md).
-Match an installed receipt or a catalog candidate against actual bytes. Recheck all
-affected paths before replacement. Absence of optional symbols or documentation does
-not prevent play. Missing runtime files block launch. A recognizable executable alone
-does not prove a complete installation. A readable, compatible game with uncertain
-version may be played explicitly only after the remaining playability checks pass.
-Treat local records as untrusted input. Never infer ownership from a path alone.
+Bind read-only [edition observations](contracts/catalog.md) to the selected folder identity. Invalidate on reselection.
+Join [package entries](contracts/release.md) to installed files by runtime path.
+Include the tree in every operation key. Equal relative names across trees never
+collide. A file decision includes prior and proposed content, action and reason.
+
+| Observation | Classification |
+| --- | --- |
+| Valid base with no managed installation or interrupted transaction | First installation, including a manual executable among the source files |
+| Existing managed state with missing or malformed evidence | Damaged or unknown, never silently reinitialize. Block if integrity cannot be established |
+| Release tag unreadable but archive integrity, runtime and base independently verified | Playable with unknown version, S08 when online |
+| Missing managed file with safe verified source | Repair, then inspect again |
+| Verified managed installation | Compare numeric versions. Preserve a newer local version |
+
+Unmanaged source files remain untouched. Existing in-place launcher receipts do
+not authorize replacement. Recover any pending old transaction under its original
+rules before creating isolated state. Preserve old records separately when safe.
+Stop at S21c on ambiguous ownership or unsupported recovery.
 
 ## State transitions
 
-1. Capture the working folder once. Acquire exclusive update ownership. Recover pending
-   work first (S20). File locks (S21), contention (S21b) and unverified recovery (S21c) block work. Retry reacquires
-   ownership and resumes recovery. Never change root on retry.
-2. S01 inspects the folder and checks the stable release. Start the deadline on entry.
-   Apply the [ordered decision table](spec.md#edition-and-update-decisions).
-   Play installed revalidates the local copy before S06.
-3. Current or newer goes directly to S06. Older requires a compatible asset (S11) and
-   safe preflight. S02 or S03 streams bytes. S12 stops a failed transfer. Discard
-   untrusted bytes on checksum failure (S13). S04 stages and applies, S05 verifies.
-   Map file problems to S14–S18. Recover before claiming the previous copy is intact.
-4. Only verified success can commit and advance to S06. A successful handoff ends
-   the session. A refused start goes to S19. Retry rechecks without reinstalling a
-   verified release. No automatic launch from a failed update.
-5. Every retry invalidates previous results. Close suppresses pending launch and
-   cancels work at a safe boundary. After handoff the game owns its lifetime.
+1. Resolve the [storage profile](contracts/storage.md), then discover and select
+   inputs. Lock affected roots. Recover prior work before mutation. Settings,
+   cancellation or a changed selection invalidate pending handoff.
+2. V01 or V25 begins independent online lookup and local inspection. V17
+   reports uncertainty by 30 seconds while local checks continue. Retry begins
+   a new attempt. Use the [ordered decision table](spec.md#ordered-decisions-and-deadlines).
+3. Rehash matching packages. Check missing or damaged archives against independent
+   runtime evidence. V20–V21 require explicit play. V22 blocks unsafe repair.
+   S20b repairs from the matching package, preserving the lookup outcome.
+4. Online, prefer the exact local match for the selected release. Otherwise
+   transfer via S02/S03. Offline first install follows V16 or V18. Verify before
+   extraction, apply S04, verify runtime and recheck the selected folder at S05. Offline
+   completion waits at V19. An existing offline runtime never changes version.
+5. Revalidate before S06 and consume the launch token once. S19 allows retry
+   without reinstalling. Use the selected source directly. Never launch after a failed
+   operation or automatically fall back to another release.
+
+Transfers follow [the transfer contract](contracts/transfer.md). Selection and
+confirmation precede staging and verification. Only successful migration changes
+the active profile. Transfer failures leave the original installation usable.
 
 ## Durable update boundary
 
-Use a process lock keyed by root identity before inspection. Reserve
-`.sa_modern_launcher/` only on mutation for receipt, journal, backups and staging.
-Require an exclusive initial create and a validated owner marker with application ID,
-schema and root identity on reuse. Refuse linked, foreign or mismatched state. Fail safely on unrelated contents. Keep the tree on one filesystem.
-Preflight space for download, bounded expansion and backups. Compare staged hashes with
+Require exclusive initial creation and validate owner, schema and installation
+ID. Pin filesystem identities during operations. On portable relocation rebuild
+relative paths under the new root and revalidate ownership and content. Never
+replay an old journal into an ambiguous location. Block at S21c if evidence fails.
+Keep each staging area on its own destination filesystem. A durable verified
+package survives independently of installation success.
+
+Preflight space for the compressed download, bounded expansion, runtime
+backups and transaction metadata. Recheck actual capacity before applying.
+Commit runtime and receipt as one recoverable unit. Compare staged hashes with
 the old inventory. Skip identical files. Only replace unchanged owned files or create
-absent destinations. Treat unexpected collisions as S16. Preserve unrelated and obsolete
-files unless a known launch conflict requires blocking. Replace a verified app bundle
+absent destinations. Treat unexpected collisions as S16. Remove obsolete release entries only when the old verified package and live
+observations prove they are unchanged managed files. Preserve unrelated files.
+Block on conflicts that prevent a safe launch. Replace a verified app bundle
 as a unit only if its entire prior contents are accounted for.
 
 Persist intent and backup information before each mutation. Flush files and directory
@@ -65,5 +84,5 @@ operations in reverse order, restoring the old receipt. Compare live, staged and
 identities to handle a crash between rename and journal completion. Preserve ambiguous
 or user-changed files and stop at S21c. Recovery must be safe to repeat.
 Delete only transaction-owned staging and backups after verified rollback or durable
-commit. Preserve the active receipt and owner marker. If recovery is blocked retain
+commit. Preserve every verified package, runtime, receipt and owner marker. If recovery is blocked retain
 all evidence and prohibit handoff until restoration or verified repair.

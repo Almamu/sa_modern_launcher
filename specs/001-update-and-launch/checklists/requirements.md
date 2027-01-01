@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Update and launch sa_modern in the current folder
+# Specification Quality Checklist: Install, update and launch sa_modern in portable and installed modes
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 
@@ -37,9 +37,26 @@
 - [x] State and platform criteria include keyboard behavior, recovery, and focus.
 - [x] UI 02 adds three contextual variants across the three desktops.
 - [x] A maintainer has approved S09b, S21b and S21c on all three platforms.
+- [x] UI 03 shows all 25 first-installation and repair states on each platform.
+- [x] Every UI 03 state has visible outcomes and platform-specific keyboard criteria.
+- [x] A maintainer has approved all 75 UI 03 views and recorded the reviewer and date.
+- [x] UI 04 covers 28 states across Windows 11, Linux GNOME and macOS.
+- [x] The specification defines platform, keyboard and outcome criteria for UI 04.
+- [x] Both modes cover permanent retention, offline trust, relocation and migration.
+- [x] A maintainer has approved all 84 UI 04 views and recorded the reviewer and date.
+
+- [x] UI 05 covers direct launch, storage, verification and repair on three desktops.
+- [x] A maintainer has approved the 48 UI 05 views and retirement of S04b.
 
 ## Notes
 
-- All 75 views are approved for implementation. See [Maintainer decision](../spec.md#maintainer-decision).
+- [UI 05](../ui/direct.html) supersedes changed views. Almamu approved this revision on 2027-01-01.
 
-- [Platform results](../evidence/acceptance.md) are recorded. The [player walkthrough](../evidence/warnings.md#player-walkthrough-record) is deferred until five players are available.
+- Almamu approved UI 04 on 2027-01-01. See the
+  [seven sheets](../spec.md#ui-review-and-acceptance-criteria). UI 01–03 approvals
+  remain specific to their original views.
+
+- [Maintainer decision](../spec.md#maintainer-decision) records UI 01 and UI 02 approvals.
+  Almamu approved the [five UI 03 sheets](../spec.md#ui-review-and-acceptance-criteria) on 2027-01-01.
+- Earlier [platform results](../evidence/acceptance.md) apply to the previous implementation.
+  The [player walkthrough](../evidence/warnings.md#player-walkthrough-record) remains deferred.

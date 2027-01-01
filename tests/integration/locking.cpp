@@ -1,3 +1,4 @@
+#include "adapters/update.hpp"
 #include "../support/session_fixture.hpp"
 #include "adapters/platform/root.hpp"
 #include <QtCore>
@@ -27,4 +28,42 @@ int main(int argc, char **argv) {
 #ifndef Q_OS_WIN
     CHECK(QFile::setPermissions(d.path(), permissions));
 #endif
+    auto root = QFileInfo(d.path()).canonicalFilePath();
+    QTemporaryDir other;
+    auto second = QFileInfo(other.path()).canonicalFilePath();
+    {
+        RootLocks pair({root, second});
+        try {
+            RootLocks reverse({second, root});
+            CHECK(false);
+        } catch (Failure e) {
+            CHECK(e.phase == Phase::Busy);
+        }
+    }
+    try {
+        RootLocks duplicate({root, root});
+        CHECK(false);
+    } catch (Failure e) {
+        CHECK(e.phase == Phase::Unsafe);
+    }
+    Store store(root);
+    CHECK(!store.pending());
+    store.prepare();
+    store.recover();
+    CHECK(!store.pending());
+    auto owner = store.base + "/owner.json";
+    saveJson(owner, {{"app", "sa_modern_launcher"}, {"schema", 1}, {"root", root}});
+    CHECK(!store.pending());
+    for (const auto &bad : {QJsonObject{}, QJsonObject{{"app", "sa_modern_launcher"},
+                                                       {"schema", 1},
+                                                       {"root", root + "/elsewhere"}}}) {
+        saveJson(owner, bad);
+        try {
+            store.validate();
+            CHECK(false);
+        } catch (Failure f) {
+            CHECK(f.phase == Phase::RecoveryFailed);
+        }
+    }
+    return 0;
 }

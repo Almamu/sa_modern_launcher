@@ -88,6 +88,19 @@ Window::Window(Style style) {
         });
         return b;
     };
+    importButton = button(tr("Import…"), Command::Import);
+    settings = button(tr("Settings…"), Command::Settings);
+    row->addWidget(settings);
+    auto shortcut = new QShortcut(this);
+    auto keys = QKeySequence::keyBindings(QKeySequence::Preferences);
+    const QKeySequence preferencesKey(Qt::CTRL | Qt::Key_Comma);
+    if (!keys.contains(preferencesKey))
+        keys << preferencesKey;
+    shortcut->setKeys(keys);
+    connect(shortcut, &QShortcut::activated, this, [this] {
+        if (send)
+            send(Command::Settings);
+    });
     retry = button(tr("Retry"), Command::Retry);
     retry->setDefault(true);
     if (style == Style::Gnome)
@@ -100,10 +113,12 @@ Window::Window(Style style) {
     if (style == Style::Windows) {
         row->addWidget(retry);
         row->addWidget(play);
+        row->addWidget(importButton);
         row->addWidget(quit);
     } else {
         row->addWidget(quit);
         row->addWidget(play);
+        row->addWidget(importButton);
         row->addWidget(retry);
         setTabOrder(quit, play);
         setTabOrder(play, retry);
@@ -120,7 +135,18 @@ void Window::render(const Snapshot &s) {
     static_cast<StatusSymbol *>(symbol)->setState(s);
     auto view = present(s);
     title->setText(view.title);
+    if (s.phase == Phase::UnsafeRepair && !s.local.empty())
+        view.body += tr("\nRequired    %1 · %2")
+                         .arg(QString::fromStdString(s.local), QString::fromStdString(s.build));
     body->setText(view.body);
+    retry->setText(s.phase == Phase::MissingArchive || s.phase == Phase::DamagedArchive ||
+                           (s.phase == Phase::UnsafeRepair && !s.lookupFailed)
+                       ? tr("Retrieve")
+                       : tr("Retry"));
+    importButton->setVisible(s.phase == Phase::UnsafeRepair || s.phase == Phase::NoPackage);
+    settings->setVisible(
+        !s.runtime.empty() &&
+        (s.phase == Phase::Checking || s.phase == Phase::Permission || s.phase == Phase::Invalid));
     retry->setVisible(s.retry());
     quit->setVisible(s.retry());
     play->setVisible(s.play());
@@ -144,6 +170,11 @@ void Window::render(const Snapshot &s) {
     if (s.retry() && last.phase != s.phase)
         retry->setFocus();
     last = s;
+    body->setMinimumHeight(0);
+    adjustSize();
+    layout()->activate();
+    // Fractional scaling can change wrapping once the final width is known.
+    body->setMinimumHeight(body->heightForWidth(body->width()));
     adjustSize();
 }
 } // namespace sa

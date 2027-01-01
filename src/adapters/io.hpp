@@ -14,9 +14,10 @@ QString hashFile(QString path);
 bool safeName(QString name);
 QString assetName(QString tag, QString platform);
 Release discover(QJsonObject metadata, QString platform);
-bool launch(QString root, QString executable);
+bool launch(QString root, QString executable, QString source, bool windowed = false);
 QJsonObject unpack(QString file, QString name, QString dest = {},
-                   const std::atomic_bool *stop = nullptr, QString root = {});
+                   const std::atomic_bool *stop = nullptr, QString root = {},
+                   QString expected = {});
 QString expectedDigest(QByteArray sums, QString name);
 QJsonObject readJson(QString file);
 void saveJson(QString file, QJsonObject data);

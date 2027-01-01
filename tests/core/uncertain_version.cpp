@@ -1,6 +1,12 @@
 #include "../support/session_fixture.hpp"
 using namespace sa;
 int main() {
+    CHECK(repairDecision(true, false, false) == Phase::MissingArchive);
+    CHECK(repairDecision(true, true, false) == Phase::DamagedArchive);
+    CHECK(repairDecision(false, true, false) == Phase::UnsafeRepair);
+    CHECK(repairDecision(false, false, true) == Phase::Installing);
+    CHECK(!Snapshot{Phase::UnsafeRepair}.play());
+    CHECK(!Snapshot{Phase::LocalCheck}.retry());
     LocalGame g{"game", "linux", "", "", "before"};
     CHECK(decide(g, {}, false) == Phase::Offline);
     CHECK(decide(g, Release{"v1.0.0"}, false) == Phase::Unknown);

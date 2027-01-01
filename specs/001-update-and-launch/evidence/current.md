@@ -32,3 +32,21 @@ in 2.840 s with the intended cwd and --data path. The game reported ready.
 The launcher exited with status 0. The game executable hash was unchanged.
 The harness stopped the game after two seconds. This tested the installed
 app bundle directly, without adding the Qt development tree to PATH.
+
+## Direct game folder regression checks on Linux, 2027-01-01
+
+The core-only suite passed 5/5. The targeted desktop suite passed 20/20
+(excluding progress and check_timeout). inspect_synthetic exercised both
+portable and installed roots, derived a v8.9.0 inventory, inspected without
+network or extraction on the intact path, repaired a missing runtime asset
+and rejected a corrupted archive. The overlapping player file retained its
+original hash. A separate child process test recorded one handoff with the
+absolute runtime executable, game folder working directory and --data argument,
+despite a manual decoy and conflicting inherited GTASA_DATA. This is synthetic
+evidence. Native game and end-to-end startup checks remain separate.
+
+## Direct game data revision, 2027-01-01
+
+On Linux x86-64, a private PID namespace mounted the player-owned game folder read-only. The launcher used separate writable storage, a disposable home and Xvfb. It identified the source, installed the official v0.5.0 package and started its executable. The first child exited in the dynamic loader because SDL2 was missing. With the SDL2 compatibility library available, both the repeat launch and the direct control reported ready. The host supplied steam-run and dummy audio.
+
+The openat and execve traces each showed one game exec with --data. After exec both processes opened the source data directory, data/default.dat and data/gta.dat. No different absolute game-data or runtime input paths were observed during this startup interval. This checks startup only. It does not cover later gameplay or establish the result for a different platform.

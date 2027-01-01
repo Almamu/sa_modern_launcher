@@ -20,6 +20,11 @@ int main() {
         CHECK(!discover(m, "other").assetId);
         m["assets"] = QJsonArray{a, a};
         CHECK(!discover(m, platform).assetId);
+        m["assets"] = QJsonArray{a, sums};
+        m["draft"] = true;
+        CHECK(discover(m, platform).tag.empty());
+        m["draft"] = false;
+        CHECK(discover(m, platform).platform == platform);
         m["prerelease"] = true;
         CHECK(discover(m, platform).tag.empty());
         m["prerelease"] = false;

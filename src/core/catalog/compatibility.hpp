@@ -1,4 +1,5 @@
 #pragma once
+#include "file_entry.hpp"
 #include <string>
 namespace sa {
 inline std::string discGroup(std::string path) {
@@ -18,4 +19,23 @@ inline std::string discGroup(std::string path) {
 inline bool compatible(const std::string &group, bool ps2map, bool ps2file) {
     return group == "independent" || (group == "map" ? ps2map == ps2file : !ps2file);
 }
+} // namespace sa
+
+namespace sa {
+inline AssetStatus assetStatus(bool readable, uint64_t size, bool pc, bool disc) {
+    if (!readable || !size)
+        return AssetStatus::Missing;
+    if (pc && disc)
+        return AssetStatus::Modified; // No edition-specific evidence.
+    return pc ? AssetStatus::Clean : disc ? AssetStatus::Disc : AssetStatus::Modified;
+}
+struct MapEvidence {
+    bool pc = false, disc = false;
+    bool observe(AssetStatus status) {
+        pc |= status == AssetStatus::Clean;
+        disc |= status == AssetStatus::Disc;
+        return status != AssetStatus::Missing && status != AssetStatus::Incompatible &&
+               !(pc && disc);
+    }
+};
 } // namespace sa

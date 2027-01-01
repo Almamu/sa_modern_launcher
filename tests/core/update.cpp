@@ -2,6 +2,16 @@
 #include "core/installation/file_plan.hpp"
 using namespace sa;
 int main() {
+    Release remote{"v8.10.0", "asset", "", 1, 2, 100, 3};
+    CHECK(installDecision(false, {}, remote) == Phase::Download);
+    CHECK(installDecision(true, {}, remote) == Phase::Invalid);
+    CHECK(installDecision(false, {}, Release{"v8.10.0"}) == Phase::Unsupported);
+    LocalGame local{"game", "native", "v8.9.0", "", "hash"};
+    CHECK(installDecision(true, local, remote) == Phase::Download);
+    local.tag = "v9.0.0";
+    CHECK(installDecision(true, local, remote) == Phase::Starting);
+    local.tag.clear();
+    CHECK(installDecision(true, local, remote) == Phase::Unknown);
     CHECK(fileAction("user", "old", "new") == Action::Block);
     CHECK(fileAction("old", "old", "new") == Action::Replace);
     CHECK(fileAction("new", "", "new") == Action::Skip);

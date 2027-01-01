@@ -1,212 +1,240 @@
-# Tasks: Update and launch sa_modern in the current folder
+# Tasks: Install, update and launch sa_modern in portable and installed modes
 
-**Input** — [Spec](spec.md), [plan](plan.md), [research](research.md), [data model](data-model.md),
-[session](contracts/session.md) and [release](contracts/release.md) contracts, [quickstart](quickstart.md)
-and [constitution](../../.specify/memory/constitution.md).
+This backlog covers the Constitution v5.0.0 revision on `feature/001-update-and-launch`.
+IDs start again for this revision. The [previous task history](https://github.com/Almamu/sa_modern_launcher/blob/93ad1ad/specs/001-update-and-launch/tasks.md)
+covers the in-place updater. Its completed tests do not establish acceptance here.
 
-**Tests** — The specification requires independent scenarios, measured outcomes and platform
-evidence. Write each story's checks before its implementation. Use generated fixtures and
-fake services for deterministic runs. Reserve real game folders for disposable live checks.
+Use the [specification](spec.md), [plan](plan.md), [research](research.md),
+[data model](data-model.md), [edition](contracts/catalog.md), [release](contracts/release.md),
+[storage](contracts/storage.md), [transfer](contracts/transfer.md) and [session](contracts/session.md) contracts, [quickstart](quickstart.md) and
+[constitution](../../.specify/memory/constitution.md). [UI 05](spec.md#maintainer-decision) was approved on 2027-01-01 for Windows, Linux GNOME and macOS. Historical approvals cover unchanged views only.
 
-**Gate** — UI 01 and UI 02 approved in [the specification](spec.md#maintainer-decision).
-Story checks are repeatable regression checks. Phase 6 collects final host and player evidence.
+## Format and paths
 
-## Format: `[ID] [P?] [Story] Description`
+Paths are repository-relative. [P] marks separate files that can be worked on
+together within the indicated group once its prerequisites pass. Write the
+specified regression checks first. Keep test substitution out of production.
 
-[P] marks independent work within a batch after its prerequisites. US1–US3 map to the
-three P1 stories. Check off work only when its result is verified.
+Production targets remain C++20 with a Qt-free core. Register new adapter and
+desktop sources in cmake/Desktop.cmake and new core sources in CMakeLists.txt
+in the task introducing each implementation. Centralize test registration at the
+start of each implementation group. Run checks against the old behavior first.
+Use isolated user profiles, generated archives and fake services. Never ship
+test overrides or commit private data. Revised task IDs are local to this file.
 
-## Path Conventions
+## Phase 1: Setup
 
-Task paths start at the repository root. Contract names in descriptions refer to this
-feature directory. Register new source and test files with their owning build targets
-at each integration point. Coordinate shared build file changes outside parallel batches.
-Keep all feature work on `feature/001-update-and-launch` for a PR to `develop`.
+- [X] T001 Run the existing core and desktop suites using specs/001-update-and-launch/quickstart.md and record baseline failures and toolchain versions separately from revised results in specs/001-update-and-launch/evidence/acceptance.md.
+- [X] T002 [P] Add disposable base-only, manual, intact managed, damaged and interrupted installation builders in tests/support/installation_fixture.hpp with independently editable selected game folder, archive library and runtime paths.
+- [X] T003 [P] Create synthetic Windows ZIP, Linux tar.xz and macOS bundle packages for two previously unseen tags in tests/support/package_fixture.hpp with matching SHA256SUMS, malformed variants and paths overlapping player assets.
+- [X] T004 [P] Add fake host paths, two accounts, locked and available evidence stores, a monotonic clock and a publication failure injector in tests/support/host_fixture.hpp.
+- [X] T005 Wire shared fixture headers into tests/CMakeLists.txt and add a reusable CTest helper for synthetic runs of inspect, upgrade and offline harnesses. Preserve live command modes and a Qt-free core build.
 
-## Phase 1: Setup (Shared Infrastructure)
+## Phase 2: Foundational prerequisites
 
-Establish the two build modes and common test entry points.
+- [X] T006 [P] Test installed path defaults, portable relocation, signed bundle boundaries, working directory changes and read-only package roots in tests/integration/storage.cpp.
+- [X] T007 [P] Exercise absent, legacy, damaged and valid owner records, read-only reuse, lock contention, changed roots and reparse escapes in tests/integration/locking.cpp and tests/integration/files.cpp.
+- [X] T008 [P] Test modified PC assets, independent PS2 replacements, complete and demonstrably mixed maps, unreadable sources and empty files in tests/core/editions.cpp and tests/integration/catalog.cpp. Include an extra TXD and DFF, a renamed executable, plugin, save, settings and escaping link.
+- [X] T009 [P] Cover interruption before and after each journal mutation, changed targets, legacy recovery, forged receipts and repeated rollback in tests/integration/transaction.cpp. A durably verified package must survive activation failure.
+- [X] T010 [P] Test matching, missing, locked and copied trust references and modified runtime inventories in tests/integration/trust.cpp. Simulate another user and device.
+- [X] T011 Register storage and trust fixtures in tests/CMakeLists.txt. Define typed operations, attempt invalidation and launch interlocks in src/core/events.hpp and src/core/session.hpp. Session — “Pinned source and authorized destination identities, host OS and supported CPU, attempt number, active operation, lookup deadline and last byte time, close request, launch latch. One writer per root.” Snapshot — “Attempt, sequence, semantic phase or problem, safe display parameters, optional received/total bytes and allowed commands. No translated text, widgets or callbacks.”
+- [X] T012 Define portable and installed ownership independently of mode in src/core/storage.hpp. Storage profile — “Distribution, mode, owner, installation ID, relative portable roots or native per-user roots, settings revision. Working directory is discovery input only.” Preferences — “Original source, optional portable subdirectory, compatible build and typed launch options. Separate saved and draft values.”
+- [X] T013 Define official package identity and durable retention in src/core/release.hpp and src/core/inventory.hpp. Release — “Numeric version, tag, release and asset IDs, platform, architecture, exact asset name, byte count and checksum. Pin for the attempt.” Library entry — “Release identity, package bytes, sums, independently confirmed identity, descriptive imported metadata and verification status. Many entries per installation. No automatic eviction.”
+- [X] T014 Define edition and asset observations in src/core/local_game.hpp and src/core/catalog/file_entry.hpp. Base source — “Selected source, edition, required relative paths, optional PS2 groups and actual file observations. Clean, modified, missing and incompatible are distinct.” Recheck the selected folder identity before handoff.
+- [X] T015 Define protected evidence and canonical inventory ordering in src/core/validation/integrity.hpp and src/core/inventory.hpp. Trust reference — “Independent user and host binding, verified release identity and expected inventory digest. Never transferred. Unavailable proof requires revalidation.” Runtime inventory — “Derived from the verified archive. Keys are normalized relative paths within runtime. Values include type, size, digest, mode and permitted link target.”
+- [X] T016 Model journaled tree-specific mutations in src/core/transaction.hpp and src/adapters/update.hpp. Receipt — “Schema, root identity, committed transaction ID, release identity, archive digest and runtime inventory reference. Persist evidence after verification. Never use as sole overwrite authority.” Transaction — “Unique ID, root identity, old receipt, target inventory, planned creates/replacements, backup references, per-entry intent and completion, final commit marker.”
+- [X] T017 Define import, sharing, migration and independent export records in src/core/transfer.hpp. Transfer — “Operation ID, archive-only export, import, migration or portable export, selected identities, pinned destination, required bytes, progress, verified entries and publication status.”
+- [X] T018 Replace boolean work requests with typed inputs, effects and results from specs/001-update-and-launch/contracts/session.md in src/runtime/ports.hpp and src/runtime/runner.cpp. Serialize results, keep local I/O off timer and UI threads and reject stale callbacks.
+- [X] T019 Embed LAUNCHER_DISTRIBUTION in cmake/Desktop.cmake for portable, installed and package-managed artifacts. Reject unknown variants. Resolve distribution identity, bundle-relative portable paths and standard per-user roots in src/adapters/platform/storage.cpp and src/app/main.cpp per specs/001-update-and-launch/contracts/storage.md. Honor native overrides and never infer mode from permissions or working directory.
+- [X] T020 Pin authorized directories, reserve managed subtrees, lock roots in stable order and reject aliases, foreign owners and path escapes in src/adapters/platform/root.cpp and src/adapters/platform/files.cpp. Rebind relocated portable roots only after ownership checks.
+- [X] T021 Implement device-local protected references in src/adapters/platform/trust.cpp with current-user Windows credentials, local macOS Keychain and host-bound Linux Secret Service. Require independent revalidation if binding is unavailable. Never transfer trust or secrets.
+- [X] T022 Implement PC and PS2 eligibility in src/core/catalog/compatibility.hpp and src/core/validation/installation.hpp. Distinguish modified bytes from missing or incompatible groups, inspect required paths in place and leave unrelated files and mod formats to the game.
+- [X] T023 Extend src/adapters/transaction.cpp and src/adapters/recover.cpp with same-volume staging, identity rechecks, durable intent and reverse recovery for runtime and receipt. Preserve every verified archive independently. Resolve legacy work first and retain ambiguous evidence at S21c.
+- [X] T024 Run foundation cases T006–T010 via tests/CMakeLists.txt, verify the core-only build has no Qt or libarchive dependency and resolve failures before integrating stories.
 
-- [X] T001 Create separate C++20 targets for core, runtime, adapters, presentation, desktop and app with private dependencies in CMakeLists.txt. Add minimal compilable translation units and executable entry points for every initial target, including src/app/main.cpp. Require CMake 3.24 and support SA_CORE_ONLY without Qt or libarchive.
-- [X] T002 [P] Configure Qt 6.5+ Core, Network, Widgets, Test and libarchive with ZIP and XZ support in cmake/Desktop.cmake. Install the executable and runtime dependencies at the quickstart paths.
-- [X] T003 [P] Register BUILD_TESTING, a Qt-free core suite and workflow, transaction and presentation CTest labels in tests/CMakeLists.txt. Register catalog, editions, locking, environment and update_limits under their quickstart names. Add each subsequent test to its owning suite as it lands.
-- [X] T004 Wire both modules into CMakeLists.txt and confirm separate core-only and desktop configurations configure and build successfully without requiring a network download.
+## Phase 3: User Story 1 - Play an up-to-date game (P1) — MVP
 
-## Phase 2: Foundational (Blocking Prerequisites)
+**Goal** — Launch a verified installation once with separate runtime and player data.
 
-Complete these shared boundaries before starting any story. No Qt dependency may enter the core.
-
-- [X] T005 Define the value types in src/core/session.hpp. Session requires “Fixed canonical startup root and directory identity, host OS and supported CPU, attempt number, active operation, check deadline, close request, launch latch. One writer per root.” Snapshot requires “Attempt, sequence, semantic phase or problem, safe display parameters, optional received/total bytes and allowed commands. No translated text, widgets or callbacks.”
-- [X] T006 [P] Define LocalGame in src/core/local_game.hpp with “Base markers, executable path and architecture, permissions, required runtime files, known conflicts, optional version and evidence. Playability is separate from version confidence.”
-- [X] T007 [P] Define Release in src/core/release.hpp with “Numeric version triple, original tag, release ID, compatible asset ID, exact name, optional byte count, SHA-256. Pin to the same release for one attempt.”
-- [X] T008 [P] Define Inventory and Receipt in src/core/inventory.hpp. Enforce “One normalized root-relative path per entry, type, size, digest, executable mode, required/optional role and source version. No duplicates under host comparison rules.” Receipts require “Schema version, installed release and architecture, archive digest and verified inventory. Written as part of commit. Invalid or stale evidence cannot grant ownership.”
-- [X] T009 Define typed commands, results, requested effects and adapter boundaries from contracts/session.md in src/core/events.hpp and src/runtime/ports.hpp. Keep filesystem, transport, widgets and translation outside the core.
-- [X] T010 [P] Implement the pure transition entry point in src/core/session.cpp with allowed-command checks, stale result rejection, attempt sequencing, terminal close and single-use launch authorization.
-- [X] T011 [P] Implement root identity capture and process-scoped locking in src/adapters/platform/root.cpp. Reject alias escapes and unrelated reserved contents, allow read-only play without recovery and serialize writers across processes.
-- [X] T012 [P] Build a fake clock, scripted effects and snapshot recorder in tests/support/session_fixture.hpp plus a disposable two-root fixture and harmless child argument recorder in tests/support/game_fixture.cpp.
-- [X] T013 Implement the serialized runner in src/runtime/runner.cpp. Queue worker completions by operation and attempt, keep timers responsive during disk work, suppress launches on close and dispatch immutable snapshots to the UI thread.
-- [X] T014 Create the shared view model and presentation mapping boundary in src/presentation/view_model.hpp and src/presentation/presenter.cpp. Accept snapshots only, format safe plain text and expose only core-authorized actions.
-- [X] T015 Create one reusable Qt window in src/desktop/window.cpp and platform policies in src/desktop/platform_policy.cpp for the reviewed UI title bars, action order, keyboard focus, Exit/Quit and safe close. Keep all workflow decisions outside widget handlers.
-
-## Phase 3: User Story 1 - Play an up-to-date game (Priority: P1) — MVP
-
-**Goal** — Check and launch a playable, current copy without modifying it (FR-001–004, FR-009–010, FR-012).
-
-**Independent test** — Start from a current or newer game folder with the launcher elsewhere.
-Expect S01 → S06 once, no download, no extra click and no changes to the adjacent copy.
-Use the child recorder and fake release service without the updater.
+**Independent test** — Seed an intact current copy and a neighboring decoy in each mode. Repeat without downloads, extraction or player asset copies. Remove a managed file and verify local repair. Check newer versions never downgrade.
 
 ### Tests for User Story 1
 
-- [X] T016 [P] [US1] Cover numeric ordering, current/newer no-download paths, duplicate completion, blocked launch and exactly one handoff in tests/core/current_game.cpp.
-- [X] T017 [P] [US1] Exercise the release contract in tests/integration/discovery.cpp using synthetic stable, prerelease, malformed and ambiguous metadata, all supported architectures, and a missing compatible asset.
-- [X] T018 [P] [US1] Verify working directory isolation, explicit child arguments, launch refusal, paths with spaces and unchanged neighboring files in tests/integration/launch.cpp.
-- [X] T019 [P] [US1] Test two concurrent processes, alias roots and a read-only current folder in tests/integration/locking.cpp. Require one writer and S21b for the contender. Verify retry after release.
-- [X] T020 [P] [US1] Check inherited and child-only environment values and unchanged launcher and sibling environments in tests/integration/environment.cpp.
-- [X] T021 [P] [US1] Test deterministic offline catalog generation in tests/integration/catalog.cpp with synthetic reference trees, absent inputs, duplicate paths, incorrect digest and size, missing receipts and forged ownership claims.
-- [X] T022 [P] [US1] Cover PC-only, PS2 map groups, independent assets, exclusions, case variants, unsupported editions and changed required files in tests/core/editions.cpp.
+- [X] T025 [P] [US1] Extend tests/core/current_game.cpp for current, newer, missing, uncertain and damaged installations. Verify no speculative download, no downgrade, one handoff and rejection of late or repeated starts.
+- [X] T026 [P] [US1] Exercise archive-derived inspection and repair from retained packages in tests/integration/inspect.cpp using an unseen tag, stale receipt, damaged archive, missing runtime file and modified player asset. Provide an explicit synthetic mode independent of live media.
+- [X] T027 [P] [US1] Extend tests/integration/launch.cpp and tests/support/game_fixture.cpp to capture absolute executable, initial directory, arguments, inherited environment and child count with spaces, conflicting GTASA_DATA and a decoy manual executable.
+- [X] T028 [P] [US1] Test direct source use in tests/core/game_source.cpp. Switch folders, edit and remove mods, disconnect a source and overlap a runtime path. Assert no player asset staging, copies, writes or fallback.
 
 ### Implementation for User Story 1
 
-- [X] T023 [US1] Implement strict stable vX.Y.Z comparison and compatible player selection in src/core/release.cpp. Preserve installed architecture, exclude debug assets and never downgrade or fetch an archive to identify the installed version.
-- [X] T024 [P] [US1] Implement latest-release lookup in src/adapters/github.cpp using the official endpoint, User-Agent, HTTPS, metadata validation and typed transport failures. Keep all alternate endpoints confined to tests.
-- [X] T025 [P] [US1] Build the shared bounded ZIP and tar.xz reader in src/adapters/archive.cpp. Enforce declared and streamed limits and wrapper rules in contracts/release.md and reject traversal, links, special entries, host aliases, duplicates and excessive expansion before extraction.
-- [X] T026 [P] [US1] Implement explicit executable and argument selection in src/adapters/platform/launch.cpp. Use absolute paths, captured cwd, Unix --data, child-only environment and detached QProcess without a shell. Honor OS security checks and report refused starts.
-- [X] T027 [US1] Define profile records and composition in src/core/catalog/edition.hpp, src/core/catalog/file_entry.hpp and src/core/catalog/compatibility.hpp per contracts/catalog.md. Require relative source and destination, nonnegative byte size, 64 lowercase hex SHA-256 characters, required flag, group and policy.
-- [X] T028 [US1] Build the offline reference generator in tools/catalog/editions.cpp. Produce resources/catalog/editions.json, resources/catalog/pc/1.0-us.json and resources/catalog/ps2/sles-52541-1.03.json from reviewed inputs only. Block profile publication on unavailable inputs. Never commit game data.
-- [X] T029 [US1] Implement pure matching in src/core/validation/installation.hpp and src/core/validation/integrity.hpp. Combine base, optional disc assets and official overlays, separate playability from version identity, and reject incompatible groups.
-- [X] T030 [US1] Generate metadata-only fingerprints for compatible v0.4.0 and v0.5.0 archives using tools/catalog/main.cpp and the shared reader. Check archive ceilings and verify official SHA256SUMS and supplied digests, produce resources/catalog/releases/v0.4.0.json and resources/catalog/releases/v0.5.0.json and bundle both without game files or network-dependent normal builds.
-- [X] T031 [US1] Implement catalog and receipt inspection in src/adapters/inspect.cpp. Apply contracts/catalog.md to PC 1.0 US and optional SLES-52541 v1.03 profiles. Validate executable architecture, permissions, scripts, runtime assets and known conflicts. Hash required files, tolerate missing optional symbols and never grant ownership from a name alone.
-- [X] T032 [US1] Implement S01 to S06 for playable current or newer copies in src/core/session.cpp. Route invalid folders, blocked conflicts and refused starts to S10, S22 and S19. Hold older and uncertain cases without launch until their story handlers are connected.
-- [X] T033 [US1] Map S01, S06, S10, S19 and S22 in src/presentation/presenter.cpp with working folder, corrective messages and approved actions. Retry must recheck without spawning twice.
-- [X] T034 [US1] Compose the real runner, adapters and desktop in src/app/main.cpp. Capture cwd once, acquire ownership before inspection, block pending recovery until handled, recheck cancellation at spawn and dismiss only after successful handoff.
-- [X] T035 [US1] Run the current-copy scenarios in specs/001-update-and-launch/quickstart.md and record observed launches, zero game downloads and unchanged control folder in specs/001-update-and-launch/evidence/current.md.
+- [X] T029 [US1] Register T026 and T028 in tests/CMakeLists.txt. Compare the entire normalized file set, roles, permissions, approved links and actual digests against independently established inventory evidence in src/core/validation/integrity.hpp.
+- [X] T030 [US1] Keep player assets out of all mutation plans in src/core/installation/file_plan.hpp and src/core/update.cpp. Revalidate required paths and source identity at handoff. Invalidate observations after reselection. Preserve legacy copies without adopting them.
+- [X] T031 [US1] Add streaming inspection in src/adapters/archive.cpp that verifies the compressed digest before parsing the same stable file, derives expected entries without disk extraction and enforces the layout, link and size rules in specs/001-update-and-launch/contracts/release.md.
+- [X] T032 [US1] Replace embedded tag enumeration and fallback fingerprints in src/adapters/inspect.cpp and src/adapters/inspect.hpp with independent edition, receipt, retained archive and runtime checks. Validate executable architecture, permissions, bundle integrity and known conflicts. Distinguish missing managed state from damage. Retain the legacy profile helper for the existing staging caller until T046.
+- [X] T033 [US1] Implement runtime-only repair from verified retained packages in src/adapters/stage.cpp. Recheck source identity and digest, reserve space, journal only changed entries and verify repaired files. Never link to originals or merge release files into data.
+- [X] T034 [US1] Build the child descriptor in src/adapters/platform/launch.cpp using the verified runtime executable, data working directory and absolute --data argument on Linux and macOS only. Revalidate before spawn, isolate environment changes and surface refusal as S19.
+- [X] T035 [US1] Integrate current, newer and local repair paths in src/core/session.cpp and src/runtime/workflow.cpp. Remove the tag-specific receipt fallback, recheck after repair, preserve the original lookup outcome and consume exactly one launch token. Use seeded profile and evidence ports until the interactive setup flow lands.
+- [X] T036 [US1] Render S05, S06 and S20b from operation snapshots in src/presentation/presenter.cpp and src/presentation/view_model.hpp. Show the selected folder in S06 per UI 05 and keep transfer progress hidden outside downloads.
+- [X] T037 [US1] Run T025–T028 against a seeded current installation in each mode. Record one handoff, zero duplicate transfers, extractions or player asset copies, repair results and unchanged neighboring files in specs/001-update-and-launch/evidence/current.md.
 
-## Phase 4: User Story 2 - See the update and play automatically (Priority: P1)
+## Phase 4: User Story 2 - Install or update and play automatically (P1)
 
-**Goal** — Download, install, verify and launch once with safe recovery (FR-005–006, FR-008–012).
+**Goal** — Install or update automatically from official packages without publishing a new launcher.
 
-**Independent test** — Use an older fixture and pinned release. Check both transfer modes,
-interrupt and resume through safe retry, then repeat against the installed version.
-Verify protected files and the previous working copy survive failures.
+**Independent test** — Start from base-only, modded manual and older managed fixtures. Supply an unseen tag. Verify one launch, visible progress, retained archives and no extra download on repeat. Interrupt activation and retry.
 
 ### Tests for User Story 2
 
-- [X] T036 [P] [US2] Cover S02–S05 progress, completion ordering, close during work, repeat launch and failure without fallback in tests/core/update.cpp.
-- [X] T037 [P] [US2] Test the transfer contract in tests/integration/transfer.cpp with controlled known and unknown lengths, bad redirects, short reads, interrupted transfers and missing or conflicting checksums.
-- [X] T038 [P] [US2] Exercise Windows, Linux and macOS package layouts, unsafe entries, changed files, space failures and crash injection before and after each journal mutation in tests/integration/transaction.cpp. Assert repeatable restoration and intact neighboring files.
-- [X] T039 [P] [US2] Test exact and excessive archive bounds, untrusted state markers, cleanup after rollback and retained backups on unsafe recovery in tests/integration/update_limits.cpp.
+- [X] T038 [P] [US2] Add first-install, manual installation, missing platform, newer local version, unknown managed identity and unseen-tag upgrade transitions in tests/core/update.cpp. Assert automatic launch only after verification and commit.
+- [X] T039 [P] [US2] Test stable-only selection, native architecture preference, exact asset identity, official redirects, missing or duplicate sums, short reads and asset-digest conflicts, a 30-second stall and a longer active transfer in tests/integration/discovery.cpp and tests/integration/transfer.cpp.
+- [X] T040 [P] [US2] Exercise archive ceilings at and beyond each boundary, traversal, normalization collisions, macOS alias validation, concurrent source edits, insufficient space and complete rollback in tests/integration/update_limits.cpp and tests/integration/upgrade.cpp.
+- [X] T041 [P] [US2] Extend tests/presentation/progress.cpp for a ten-second transfer with first visible progress within one second, indeterminate totals, no installed version on first run and no transfer bar while extracting or verifying.
+- [X] T042 [P] [US2] Exercise verified reuse, duplicate identity, digest substitution, retention across cleanup, rollback and low space, and an unseen tag in tests/integration/library.cpp.
 
 ### Implementation for User Story 2
 
-- [X] T040 [US2] Define Transaction in src/core/transaction.hpp with “Unique ID, root identity, old receipt, target inventory, planned creates/replacements, backup references, per-entry intent and completion, final commit marker.”
-- [X] T041 [P] [US2] Implement bounded streaming to root-local staging in src/adapters/download.cpp. Pin official asset IDs, limit HTTPS delivery redirects, verify byte count, SHA256SUMS and supplied digest, discard failures and report received bytes.
-- [X] T042 [P] [US2] Implement the update difference policy in src/core/installation/file_plan.hpp and src/core/update.cpp per contracts/catalog.md. Require trusted per-file checksums and preserve selected PS2 groups. Skip identical files, allow absent destinations or unchanged owned files only, preserve saves, settings, mods and unrelated files, and block unknown bundle contents.
-- [X] T043 [P] [US2] Implement handle-relative no-follow writes, same-filesystem staging, executable mode preservation, durable renames and flushes in src/adapters/platform/files.cpp. Recheck destination identity during mutation.
-- [X] T044 [US2] Enforce the .sa_modern_launcher/ marker and cleanup lifecycle in data-model.md. Implement preflight and staging in src/adapters/stage.cpp using the shared reader and update policy. Budget download, bounded expansion and backups, validate runtime inventory, guard reserved paths and treat a verified macOS bundle as a unit.
-- [X] T045 [US2] Implement write-ahead intents, backups, per-entry completion, post-install verification, durable receipt, commit marker and cleanup in src/adapters/transaction.cpp. Verify live files and launch prerequisites before committing.
-- [X] T046 [US2] Implement restart recovery in src/adapters/recover.cpp. Clean committed work or reverse incomplete mutations and restore the old receipt. Preserve ambiguous changes, allow repeated recovery and block unresolved cases.
-- [X] T047 [US2] Connect recovery before inspection and S02–S05, S11–S18, S20–S21 transitions in src/core/session.cpp. Distinguish integrity from transfer errors, restore before claiming safety and authorize S06 only after verified commit.
-- [X] T048 [US2] Wire update and recovery effects in src/runtime/runner.cpp and src/app/main.cpp. Cancel transfers on close, finish mutations safely, prevent stale completions and retain a usable rollback path.
-- [X] T049 [US2] Include S21b for contention and S21c for unverified recovery. Render S02–S05, S11–S18 and S20–S21 in src/presentation/presenter.cpp and src/desktop/window.cpp. Show determinate bytes and percentage or moving activity without a percentage only during download. Include platform, paths, space shortfall and corrective actions where applicable.
-- [X] T050 [US2] Run the ten-second transfer, interruption, recovery and repeat-run scenarios from specs/001-update-and-launch/quickstart.md. Record first visible progress within one second, safe retry, exactly one verified handoff and zero repeat downloads in specs/001-update-and-launch/evidence/update.md.
+- [X] T043 [US2] Register library and synthetic upgrade tests in tests/CMakeLists.txt. Implement online selection in src/core/release.cpp and src/core/session.cpp. Distinguish initial absence from damage, honor compatible overrides, preserve architecture and never downgrade or assume an unreadable version.
+- [X] T044 [US2] Pin official stable release and asset identities in src/adapters/github.cpp and src/adapters/download.cpp. Stream to staging, verify exact filename, SHA256SUMS and supplied size and digest before extraction. Reject mirrors, prereleases and ambiguous evidence. Query the library through the typed port for a verified match before transfer and abort only after 30 consecutive seconds without incoming bytes (V23).
+- [X] T045 [US2] Publish verified bytes and matching release metadata to persistent storage in src/adapters/library.cpp before activation. Bind the verified asset identity and derived runtime inventory to protected evidence on the originating host, with session-only fallback. Preserve all versions and architectures, skip exact duplicates, quarantine inconsistent bytes without eviction and never overwrite a conflicting entry.
+- [X] T046 [US2] Replace tag-profile staging in src/adapters/stage.cpp with verified package extraction into isolated staging, including platform layout checks and executable modes. Budget compressed bytes, expansion, backups and metadata before activation.
+- [X] T047 [US2] Activate runtime and receipt together in src/adapters/transaction.cpp and src/adapters/recover.cpp. Retire only provably unchanged obsolete runtime files. Keep verified downloads through failed installs, rollback and cleanup.
+- [X] T048 [US2] Wire automatic installation and update through src/runtime/workflow.cpp and src/app/main.cpp. Validate sources before mutation, verify runtime and recheck the selected folder in place, support safe cancellation and reuse a committed installation on launch retry. Never start a partial or fallback copy.
+- [X] T049 [US2] Render active UI 03 and UI 05 first-install states and V23 in src/presentation/presenter.cpp and src/desktop/window.cpp. Hide Play installed until playable, avoid claims about a prior copy and distinguish transfer from extraction and verification.
+- [X] T050 [US2] Remove resources/catalog/releases/v0.4.0.json and resources/catalog/releases/v0.5.0.json, release generation in tools/catalog/main.cpp and remaining tag-profile consumers. Restrict resources in cmake/Desktop.cmake and tests/CMakeLists.txt to reviewed edition metadata. Keep tools/catalog/editions.cpp reproducible.
+- [X] T051 [US2] Run T038–T042 without release resources. Record transfer timing, successful base-only and manual-source installs, unseen-tag upgrades, repeat-run counts, retained packages, rollback and protected file hashes in specs/001-update-and-launch/evidence/update.md.
 
-## Phase 5: User Story 3 - Decide whether to play after a failed check (Priority: P1)
+## Phase 5: User Story 3 - Decide whether to play after a failed check (P1)
 
-**Goal** — Warn on uncertainty and permit explicit play only when safe (FR-002, FR-007, FR-009–010).
+**Goal** — Report failed checks promptly without interrupting safe local work.
 
-**Independent test** — Pair a failed lookup with playable and incomplete fixtures. Check the
-warning deadline and allowed choices, then restore connectivity and retry with a current copy.
-No real update or installation is required.
+**Independent test** — Disconnect with intact, damaged and repairable fixtures. Check warning timing, allowed actions, explicit play and reconnect. Change the executable before play and reject late starts.
 
 ### Tests for User Story 3
 
-- [X] T051 [P] [US3] Cover the S07–S09 action matrix, explicit local play, late replies, repeated retry, incomplete checks and close in tests/core/uncertain_version.cpp. Verify forbidden commands cannot bypass playability.
-- [X] T052 [P] [US3] Exercise the 30-second deadline with stalled responses, unavailable service, rate limiting, unreadable local evidence and delayed inspection in tests/integration/check_timeout.cpp.
-- [X] T053 [P] [US3] Replay playable and blocked warnings under each platform policy in tests/presentation/warnings.cpp. Verify initial Retry focus, keyboard traversal, Exit/Quit and absence of Play installed when unsafe.
+- [X] T052 [P] [US3] Extend tests/core/uncertain_version.cpp for offline repaired play, modified source data, unreadable tags with independent integrity evidence and no playable runtime. Reject unauthorized Play installed commands.
+- [X] T053 [P] [US3] Replace the local timeout expectation in tests/integration/check_timeout.cpp with 45-second local work, failed and successful lookups, V17 by 30 seconds, retry races, late callbacks and close during repair.
+- [X] T054 [P] [US3] Assert focus, Return behavior and available actions for S07–S09, S13, S21c, V17 and all UI 05 variants of V20–V22 in tests/presentation/warnings.cpp. Reject automatic play after a failed lookup.
+- [X] T055 [P] [US3] Extend tests/integration/offline.cpp with a missing executable, offline repair, changed-before-play check, damaged retained package and reconnect. Verify exact-asset retry and rejection of a substituted release. Cross missing and corrupt archives with intact, altered and independently unverifiable runtimes.
 
 ### Implementation for User Story 3
 
-- [X] T054 [US3] Implement a monotonic S01 deadline in src/runtime/runner.cpp. Emit uncertainty within 30 seconds independent of network activity, cancel abandoned operations and prevent late results from changing a new attempt.
-- [X] T055 [US3] Apply the ordered precedence table in spec.md. Resolve unknown versions in src/core/session.cpp. Use S07 for playable remote failure, S08 for playable local uncertainty with a known remote, S09 for combined failure and S09b for unfinished inspection. Forbid automatic updates or launch, revalidate before explicit local play and restart checks on Retry.
-- [X] T056 [US3] Map S07–S09 and S09b timeout wording in src/presentation/presenter.cpp and bind Retry, Play installed and Close through src/desktop/window.cpp. Keep the action set driven by snapshots and distinguish offline uncertainty from failed installation.
-- [X] T057 [US3] Run automated disconnected, missing executable, changed-before-play and reconnect scenarios from specs/001-update-and-launch/quickstart.md. Record warning latency and walkthrough instructions in specs/001-update-and-launch/evidence/warnings.md. Reserve the player measurements for T063.
+- [X] T056 [US3] Register the synthetic offline harness in tests/CMakeLists.txt. Implement the ordered blockers in src/core/session.cpp and src/core/local_game.hpp. Show unsafe repair before connectivity errors. Distinguish missing and damaged media from an independently playable installation.
+- [X] T057 [US3] Compare a complete runtime scan with the protected reference in src/adapters/inspect.cpp. Offer V20 or V21 only on a match, otherwise require independent evidence or block unsafe repair at V22. Never authorize writes from a receipt alone.
+- [X] T058 [US3] Implement explicit retry of missing or damaged repair packages in src/adapters/github.cpp and src/adapters/download.cpp against independently confirmed original IDs or verified stable tag and exact filename when IDs are unconfirmed. Require fresh matching checksums and refuse a silent switch to latest. Verify the exact identity again before replacing missing runtime files.
+- [X] T059 [US3] Separate the 30-second monotonic lookup budget from unlimited local work and the download inactivity timer in src/runtime/runner.cpp and src/runtime/workflow.cpp. Continue local checks after V17, invalidate late network responses, and revalidate before a single explicit launch.
+- [X] T060 [US3] Map uncertainty, exact-package retrieval, close and explicit play to approved S and V variants in src/presentation/presenter.cpp and src/desktop/platform_policy.cpp. Select UI 05 wording by lookup outcome and observed missing file versus insufficient evidence. Retire S04b and S09b and prevent unavailable actions from bypassing the core.
+- [X] T061 [US3] Run T052–T055 and record warning latency, explicit play, unavailable proof, cancellation, blocked repair and reconnect results in specs/001-update-and-launch/evidence/warnings.md. Keep the human walkthrough deferred.
 
-## Phase 6: Polish & Cross-Cutting Concerns
+## Phase 6: User Story 4 - Choose and move my installation (P1)
 
-Complete the release evidence only after every P1 path is connected. Missing host or
-player evidence remains open.
+**Goal** — Persist player choices and separate portable migration from independent export.
 
-- [X] T058 [P] Replay S01–S22 plus S09b, S21b and S21c for all three platform policies in tests/presentation/replay.cpp. Check action parity, plain text, progress semantics and duplicate input against specs/001-update-and-launch/contracts/session.md.
-- [X] T059 [P] Validate core-only builds without Qt or libarchive and full desktop builds with the three CTest labels in .github/workflows/validate.yml on Windows, Linux and macOS. Fail on missing tests and keep live game files out of automation.
-- [X] T060 [P] Document the launcher matrix, PC and PS2 eligibility, per-release profiles, asset inventory rules, launch commands, known conflicts and fingerprint refresh steps in docs/release-compatibility.md against specs/001-update-and-launch/contracts/release.md.
-- [X] T061 Capture all 22 running states and three UI 02 variants on Windows 11, Linux GNOME and macOS at standard and enlarged scale. Index screenshots and keyboard, focus, wrapping and close results in specs/001-update-and-launch/evidence/ui.md against specs/001-update-and-launch/ui/review.html. Reopen changed designs for maintainer approval before continuing.
-- [X] T062 Execute the [live smoke checks](quickstart.md#live-smoke-test) on all three platforms. Consolidate SC-001–SC-005 in the [acceptance record](evidence/acceptance.md), including OS, CPU, scale, versions, timings, file preservation and unresolved failures. Include the evidence link in the PR draft for develop.
+**Independent test** — Exercise detection and edits in both modes. Move the portable copy and interrupt migration. Export from installed Settings, then confirm unchanged source mode, contents and ownership.
 
-When opening the PR to develop, include the acceptance record and UI comparison from the draft. Keep unresolved checks visible in the PR.
+### Tests for User Story 4
 
-### Deferred player validation
+- [X] T062 [P] [US4] Cover zero, one and several candidates, deduplication, missing saved locations, reset, invalid overrides and persistence after updates in tests/core/preferences.cpp.
+- [X] T063 [P] [US4] Test V01–V05, V24 and V25 in tests/presentation/settings.cpp. Race Settings against fast startup, cancel a picker, reject stale replies and verify only the original game data path is editable in installed mode.
+- [X] T064 [P] [US4] Simulate interruption, full storage, conflicting destination, repeated recovery and separate volumes for portable-to-installed migration in tests/integration/migration.cpp. Preserve source, archives and package ownership.
+- [X] T065 [P] [US4] Test V26–V28 in tests/integration/portable_export.cpp using a synthetic standalone payload, three packages and private decoys. Reject nested, nonempty or changed destinations. Assert no runnable partial output and no source mutation.
 
-- [ ] T063 Once five players are available, run the [unaided walkthrough](evidence/warnings.md#player-walkthrough-record) and update [SC-003](evidence/acceptance.md). At least four of five must identify version uncertainty and available safe choices. No players were available on 2026-12-31.
+### Implementation for User Story 4
+
+- [X] T066 [US4] Register T062–T065 in tests/CMakeLists.txt. Implement discovery and selection in src/core/storage.hpp and src/adapters/discovery.cpp using saved choices, host records, portable locations and working directory candidates. Never silently replace a missing saved path.
+- [X] T067 [US4] Persist validated settings atomically in src/adapters/preferences.cpp. Support compatible builds, typed launch options and portable-only relative destinations. Honor explicit overrides across restart, rescan, update and relocation.
+- [X] T068 [US4] Gate launch in src/core/session.cpp and src/runtime/workflow.cpp before settings dispatch. Implement draft, reset, save, cancel and selection commands, invalidate stale completions and revalidate on return.
+- [X] T069 [US4] Add native pickers, Ctrl+, and Command+, focus restoration, startup controls and V01–V05/V24/V25 rendering in src/desktop/settings.cpp, src/desktop/window.cpp and src/presentation/presenter.cpp. Replace S01 and preserve automatic startup for a single valid candidate.
+- [X] T070 [US4] Implement V06–V08 in src/adapters/migration.cpp and src/runtime/workflow.cpp. Confirm space and boundaries, copy and verify settings, runtime and archives per volume, retaining only the external data reference, publish the mode selection last and recover without changing user files or package ownership.
+- [X] T071 [US4] Define versioned package manifests and a verified copy primitive in src/adapters/transfer.cpp per specs/001-update-and-launch/contracts/transfer.md. Recheck destination identity, exclude secrets, reject collisions and retain completed verified copies. Share this primitive with archive-only export.
+- [X] T072 [US4] Ensure exported payloads embed portable mode and launcher update ownership. Generate a trusted standalone payload manifest and host deployment rules in cmake/Desktop.cmake and cmake/Portable.cmake. Include Windows plugins and DLLs, preserve signed Mac bundles and use relocatable Linux private libraries. Fail packaging for missing payloads or development-only paths, including absolute Nix store dependencies.
+- [X] T073 [US4] Implement independent portable export in src/adapters/portable_export.cpp. Verify the trusted launcher payload, managed runtime and every retained archive. Exclude player data, unrelated files, preferences, credentials, protected references and absolute paths. Publish a fresh portable tree only after verification, leaving installed mode unchanged.
+- [X] T074 [US4] Connect V06–V08 and V26–V28 through src/runtime/workflow.cpp, src/presentation/presenter.cpp and src/desktop/settings.cpp. Separate confirmed migration from independent export. Support cancellation, safe retry and a new export destination without early activation.
+- [X] T075 [US4] Run T062–T065 and record per-account defaults, overrides, relocation, mode selection, interruption and exported content boundaries in specs/001-update-and-launch/evidence/storage.md. Use a disposable destination and verify the source after export.
+
+## Phase 7: User Story 5 - Share releases and install offline (P1)
+
+**Goal** — Share official archives and install offline with independently verified evidence.
+
+**Independent test** — Use two isolated users and three packages across two versions and architectures. Reject a substituted pair, import with trusted proof twice, install the newest compatible copy offline and wait for explicit play.
+
+### Tests for User Story 5
+
+- [X] T076 [P] [US5] Cover newest compatible stable local selection, numeric ordering, foreign architectures, no eligible package, exact repair and no implicit offline version switch in tests/core/offline_install.cpp.
+- [X] T077 [P] [US5] Exercise archive-only sharing between modes and hosts in tests/integration/package_transfer.cpp. Include matching altered sums and bytes, conflicting IDs, duplicates, cancellation, locked evidence, untrusted manifests, false stable tags and a second import. Interrupt and retry genuine replacement of a damaged local archive. Preserve damaged bytes and reject conflicting substitutions.
+- [X] T078 [P] [US5] Test V09–V19, including explicit play and Return behavior after offline installation, in tests/presentation/library.cpp with per-host labels, package selection, independent digest entry, no prefilled trust, progress, blocked installation and explicit offline play.
+
+### Implementation for User Story 5
+
+- [X] T079 [US5] Register T076–T078 in tests/CMakeLists.txt. Implement library selection policy in src/core/release.cpp and src/core/transfer.hpp. Restrict offline first install to the newest eligible locally verified stable package. Preserve existing versions and archives for other hosts.
+- [X] T080 [US5] Implement V13–V15 verification in src/adapters/library.cpp and src/adapters/github.cpp. Derive official lookup URLs from validated identity. Use V13 to confirm stable tag, host, CPU and exact filename against separately obtained official evidence. Treat transferred IDs as descriptive. Require one exact sums row, rehashed bytes and a separately obtained 64-hex-digit digest or independent official lookup. Never accept copied trust flags.
+- [X] T081 [US5] Use the T021 store from src/adapters/library.cpp after independent import or relocation verification. Allow session-only revalidation when secure storage is unavailable. Reestablish proof after import or relocation to a new host before executing transferred content.
+- [X] T082 [US5] Implement archive-only transfer in src/adapters/transfer.cpp. Export just selected packages and release evidence. Validate each incoming item independently, rehash collisions, journal preservation and verified replacement of damaged originals, reject substitutions, skip verified duplicates, preserve inputs and report added, rejected and skipped counts.
+- [X] T083 [US5] Wire import, offline first installation, explicit repair and cancellation in src/core/session.cpp and src/runtime/workflow.cpp. Use V16 for no package, V18 during local installation and V19 before explicit play. Keep V22 blocked until verified repair succeeds.
+- [X] T084 [US5] Implement V09–V16 and V18–V19 in src/desktop/library.cpp and src/presentation/presenter.cpp. Connect Manage from both settings modes and Import from offline and repair screens. Keep selection, trust and launch decisions outside widgets.
+- [X] T085 [US5] Run T076–T078 and repeat the independent export from T073–T074 with the source unavailable on a second supported host. Record offline proof, zero downloads, retained versions and explicit play in specs/001-update-and-launch/evidence/transfer.md.
+
+## Phase 8: Polish and cross-platform acceptance
+
+- [ ] T086 [P] Replay all active UI 01–05 variants at 100% and 150% in tests/presentation/replay.cpp. Capture the active baseline and all 48 UI 05 views at both scales. Record native focus, contrast, keyboard order, long paths, close behavior and deviations in specs/001-update-and-launch/evidence/ui.md. Reapprove changed designs before acceptance.
+- [X] T087 [P] Update .github/workflows/validate.yml for core-only and desktop targets, all three CTest labels, mode and owner checks for all three distribution artifacts, deployment checks, and screenshot artifacts. Fail on missing tests, embedded release catalogs and non-relocatable payloads.
+- [X] T088 [P] Revise README.md and docs/release-compatibility.md for both defaults, edition references, archive retention, mod boundaries, independent trust, offline recovery, host prerequisites and export exclusions. Remove per-tag catalog instructions.
+- [ ] T089 Run specs/001-update-and-launch/quickstart.md on Windows, Linux GNOME and macOS with real disposable sources. Verify clean-host portable startup without development paths, source unavailable, two installed accounts, package ownership and independent offline verification. Compare file reads to direct launches and record differences in specs/001-update-and-launch/evidence/acceptance.md.
+- [ ] T090 Consolidate SC-001–016 in specs/001-update-and-launch/evidence/acceptance.md with host, CPU, scale, versions, timings, file preservation, UI comparisons, CI outcomes and unresolved failures. Link evidence in the PR to develop and distinguish the earlier implementation from this revision.
+
+### Deferred player walkthrough
+
+- [ ] T091 Once five players are available, follow specs/001-update-and-launch/evidence/warnings.md and collect unaided responses using specs/001-update-and-launch/evidence/player.txt. Record the SC-003 result in specs/001-update-and-launch/evidence/acceptance.md. Require four of five to identify uncertainty and safe choices.
+
+T091 carries forward the original T063. It is deferred independently of the
+automated warning checks until five players are available.
 
 ## Dependencies & Execution Order
 
-### Phase dependencies
-
 ```text
-Setup → Foundation → US1 ┬→ US2 ─┐
-                         └→ US3 ─┴→ Cross-platform acceptance
+T001 → T002–T004 → T005 → T006–T010 → T011–T024
+                                      ↓
+                 US1 T025–T037 → US2 T038–T051 → US3 T052–T061
+                                                       ↓
+                              US5 T076–T085 ← US4 T062–T075
+                                     ↓
+                       T086–T088 → T089 → T090
+                                           ↓
+                                  T091 when players exist
 ```
 
-### User story dependencies
+All stories are P1. The graph orders integration and checkpoints. Within a
+phase, start the parallel group together and finish it before unmarked work.
+Use test doubles for later integrations. US1 runs with a seeded storage profile,
+US2 uses online fixtures, US3 uses a preverified library, US4 uses synthetic
+payloads and US5 verifies the complete receiving side. US3 tests may be authored
+during US2 after US1 passes. US4 and US5 test groups can use foundation fixtures
+after T024. Serialize shared core, runner, CMake and presenter edits.
 
-US1 provides inspection, lookup and launch. US2 and US3 both reuse it. US3 can be
-demonstrated independently of US2 with a current-copy retry. Run the combined retry
-into an older-copy update after both are integrated. Serialize edits to session.cpp,
-runner.cpp, presenter.cpp and window.cpp. Use numerical order when working alone.
+### Requirement coverage
 
-### Within each user story
+| Requirements | Main tasks | Outcomes |
+| --- | --- | --- |
+| FR-001–004, FR-016 | T006–T024, T025–T037, T089 | SC-001, SC-007 |
+| FR-005–006, FR-011, FR-013–014, FR-018 | T038–T051, T079–T085 | SC-002, SC-006, SC-008, SC-012 |
+| FR-008–009, FR-012, FR-017, FR-024 | T008–T009, T022–T023, T028–T033, T040–T048, T089 | SC-004–005, SC-007, SC-009, SC-015 |
+| FR-007, FR-015, FR-023, FR-025 | T010, T021, T052–T061, T080–T083, T091 | SC-003, SC-006, SC-013–014 |
+| FR-010, FR-019–021, FR-026 | T019–T020, T062–T075, T085–T090 | SC-010–011, SC-016 |
+| FR-022 | T071, T076–T085 | SC-012–013 |
 
-Start with the listed scenario tests. Implement decisions and services, connect the
-runner and UI, then record the independent result. For every checkpoint, keep any
-unimplemented transition blocked and never treat it as a successful handoff.
+## Parallel examples by user story
 
-### Parallel opportunities
+- **US1** — T025–T028 cover transitions, inspection, child launch and direct source checks.
+- **US2** — T038–T042 cover version rules, transport, limits, progress and retention.
+- **US3** — T052–T055 cover offline policy, time, keyboard behavior and repair.
+- **US4** — T062–T065 cover preferences, dialogs, migration and export publication.
+- **US5** — T076–T078 cover local selection, transfer boundaries and archive UI.
 
-After T001 run T002–T003 together. After T005 split T006–T008. After T009 split
-T010–T012. After both update and warning paths pass, split T058–T060 before capturing
-native evidence. Use separate files for each concurrent change.
+## Implementation strategy
 
-## Parallel Example: User Story 1
-
-After T015, split T016–T022 across workflow, isolation and catalog tests. After T023,
-T024–T026 can progress independently. Join before catalog generation and inspection.
-
-## Parallel Example: User Story 2
-
-After US1, split T036–T039 by failure boundary. Once T040 defines the transaction,
-T041–T043 can proceed together. Join before staging in T044.
-
-## Parallel Example: User Story 3
-
-After US1, split T051–T053 into state, timing and keyboard coverage. Integrate
-T054–T056 in order once the shared files are free.
-
-## Implementation Strategy
-
-### MVP first
-
-Stop at T035 to demonstrate the current-copy path. This checkpoint is suitable for
-internal review. All three P1 stories are required for feature acceptance.
-
-### Incremental delivery
-
-Add verified updates and interruption recovery, then offline choice and retry.
-Repeat the current-copy path after each increment. Finish with SC-001–SC-005 and
-review against [UI 01](ui/review.html) on each platform.
-
-### Parallel team strategy
-
-Keep one integration owner for shared targets and transition wiring. Parallel
-contributors can work against the typed contracts without duplicating decisions
-in a separate workflow per platform.
+1. **MVP** — Deliver T001–T037 as a repeat-launch and repair demonstration using
+   a seeded managed copy. Treat automatic first installation as the next increment.
+2. **Incremental delivery** — Add US2, US3, US4 and US5 in that order. Repeat
+   earlier checkpoints after each integration. All five are required for acceptance.
+3. **Team integration** — Assign one integration owner for shared targets and
+   run T086–T088 together before native verification. Keep application logic
+   out of desktop views. Record real host evidence and disclose missing results.

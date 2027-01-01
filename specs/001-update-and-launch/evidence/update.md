@@ -69,3 +69,27 @@ The original inspection rejected APFS case differences and compared a
 framework alias with its target's size. The regression tests now cover a
 case-only lookup, a linked directory, the approved relative SDL alias and
 an invalid absolute alias. Native Cocoa keyboard results are in [UI evidence](ui.md).
+
+## Archive-driven activation, Linux synthetic checkpoint on 2027-01-01
+
+After removing release resources, 23/23 desktop tests passed excluding the
+old local deadline test. The ten-second progress run first advanced at 102 ms
+and finished in 10001 ms. An earlier assertion ran after Qt closed the test
+window. Moving the indeterminate-state check before event loop exit fixed it.
+Synthetic base and manual layouts installed v8.9.0 and upgraded to v8.10.0.
+Reinspection reused the runtime without download or extraction and the overlapping
+source hash was unchanged. Four retained packages across two architectures
+survived duplicate import and simulated low space. Transaction interruption
+tests preserved the retained file. These are adapter tests, not live release runs.
+
+## Live official release, 2027-01-01
+
+The live_download harness retrieved latest stable metadata and SHA256SUMS directly from Almamu/sa_modern, verified v0.5.0, retained the archive, activated a disposable runtime and inspected it again using the inventory extracted from the package.
+
+| Target | Archive bytes | Runtime entries | Transfer notifications |
+| --- | ---: | ---: | ---: |
+| Linux x86-64 | 11,358,056 | 182 | 6 |
+| Windows x64 | 50,496,861 | 198 | 168 |
+| macOS universal | 55,513,448 | 206 | 36 |
+
+All three passed. This harness stops before starting the game and uses an isolated in-memory evidence store.

@@ -1,3 +1,4 @@
+#include "transfer.hpp"
 #include "release.hpp"
 #include <charconv>
 namespace sa {
@@ -20,5 +21,19 @@ std::optional<Version> version(std::string tag) {
         }
     }
     return parts;
+}
+} // namespace sa
+namespace sa {
+std::optional<Release> offlineRelease(const std::vector<Release> &verified, const std::string &host,
+                                      const std::string &installed) {
+    std::optional<Release> best;
+    for (const auto &candidate : verified) {
+        if (candidate.platform != host || !candidate.numeric() ||
+            (!installed.empty() && candidate.tag != installed))
+            continue;
+        if (!best || candidate.numeric() > best->numeric())
+            best = candidate;
+    }
+    return best;
 }
 } // namespace sa

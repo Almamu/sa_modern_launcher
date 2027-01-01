@@ -59,3 +59,13 @@ They can restore the files and retry, or exit. Accept equivalent wording
 and any safe choice. Count one pass only when both answers demonstrate
 understanding. Record anonymized summaries above, including incorrect
 answers. Four passes among five complete observations meet SC-003.
+
+## UI 05 Linux synthetic results, 2027-01-01
+
+Two 45-second inspections completed uninterrupted. A successful lookup produced
+no warning. An unresolved lookup displayed V17 at 29,829 ms and completed in the
+offline state despite a late success callback. Core uncertainty, warning rendering
+and synthetic offline repair tests passed. The fixture removed the executable,
+restored it from verified bytes, then changed it and rejected the subsequent scan.
+Native reconnect, locked-service interactions and the five-player walkthrough
+are separate from these tests.

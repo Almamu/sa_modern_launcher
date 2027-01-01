@@ -7,6 +7,20 @@ bool Session::command(Command c) {
         closing = true;
         return true;
     }
+    if (c == Command::Settings) {
+        if (editing)
+            return false;
+        editing = true;
+        ++current.attempt;
+        return true;
+    }
+    if (editing != (c == Command::CancelSettings))
+        return false;
+    if (editing) {
+        editing = false;
+        current.phase = Phase::Idle;
+        c = Command::Start;
+    }
     if (c == Command::Start   ? current.phase != Phase::Idle
         : c == Command::Retry ? !current.retry()
                               : !current.play())
@@ -18,14 +32,14 @@ bool Session::command(Command c) {
     return true;
 }
 bool Session::accept(Snapshot s) {
-    if (closing || launched || current.retry() || s.attempt != current.attempt ||
+    if (closing || launched || editing || current.retry() || s.attempt != current.attempt ||
         s.sequence <= current.sequence)
         return false;
     current = std::move(s);
     return true;
 }
 bool Session::consumeLaunch(uint64_t id) {
-    if (id != current.attempt || closing || launched || current.phase != Phase::Starting)
+    if (id != current.attempt || closing || launched || editing || current.phase != Phase::Starting)
         return false;
     return launched = true;
 }
@@ -45,5 +59,23 @@ Phase decide(const LocalGame &g, const Release &r, bool play) {
     if (version(g.tag) >= version(r.tag))
         return Phase::Starting;
     return r.assetId ? Phase::Download : Phase::Unsupported;
+}
+} // namespace sa
+namespace sa {
+Phase installDecision(bool managed, const LocalGame &local, const Release &remote) {
+    if (managed)
+        return decide(local, remote, false);
+    if (!version(remote.tag))
+        return Phase::Blocked;
+    return remote.assetId ? Phase::Download : Phase::Unsupported;
+}
+} // namespace sa
+namespace sa {
+Phase repairDecision(bool playable, bool damaged, bool available) {
+    if (available)
+        return playable ? Phase::Idle : Phase::Installing;
+    if (!playable)
+        return Phase::UnsafeRepair;
+    return damaged ? Phase::DamagedArchive : Phase::MissingArchive;
 }
 } // namespace sa

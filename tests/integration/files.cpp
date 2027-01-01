@@ -1,3 +1,4 @@
+#include "adapters/platform/root.hpp"
 #include "../support/session_fixture.hpp"
 #include "adapters/update.hpp"
 using namespace sa;
@@ -12,6 +13,9 @@ template <class F> void rejected(F fn) {
 int main() {
     QTemporaryDir d, other;
     auto root = QFileInfo(d.path()).canonicalFilePath();
+    auto pinned = directoryIdentity(root);
+    CHECK(!pinned.isEmpty());
+    CHECK(directoryIdentity(other.path()) != pinned);
     auto file = root + "/stage/nested/player";
     QFile f;
     createOutput(f, root, file);
@@ -62,6 +66,7 @@ int main() {
     rejected([&] { safeMove(root, dest, root + "/link/out"); });
     CHECK(QDir().rmdir(junction));
 #endif
+    CHECK(directoryIdentity(root + "/link").isEmpty());
     CHECK(!QFileInfo::exists(other.filePath("out")));
     createOutput(f, root, file);
     finishOutput(f, false);

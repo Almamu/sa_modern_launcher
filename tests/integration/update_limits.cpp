@@ -4,6 +4,9 @@
 using namespace sa;
 int main() {
     ArchiveLimits limits;
+    ArchiveLimits edge;
+    CHECK(edge.reserve(ArchiveLimits::maxFile));
+    CHECK(!edge.reserve(ArchiveLimits::maxFile + 1));
     for (int i = 0; i < 100000; ++i)
         CHECK(limits.entry());
     CHECK(!limits.entry());

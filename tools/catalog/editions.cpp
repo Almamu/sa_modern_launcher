@@ -36,10 +36,7 @@ QJsonObject edition(QString root, bool disc) {
                                  {"digest", digest},
                                  {"group", group},
                                  {"required", required},
-                                 {"policy", disc ? "preserve"
-                                            : key.startsWith("data/") || key.startsWith("text/")
-                                                ? "copy"
-                                                : "validate"}};
+                                 {"policy", disc ? "preserve" : "validate"}};
     }
     if (!files.contains("models/gta3.img") || !files.contains("models/gta_int.img"))
         throw Failure{Phase::Invalid};

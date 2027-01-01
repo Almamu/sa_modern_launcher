@@ -16,7 +16,7 @@ struct Swap {
 };
 using Plan = QMap<QString, Swap>;
 struct Store {
-    QString root, base, stage, backup;
+    QString root, base, stage, backup, rootIdentity;
     explicit Store(QString path);
     bool pending() const;
     void prepare();
@@ -30,7 +30,9 @@ struct Store {
 void safeMove(QString root, QString from, QString to);
 void syncPath(QString path);
 QString fingerprint(QString file);
-void download(const Release &, QString path, Snapshot &, Publish, const std::atomic_bool &);
+QByteArray download(const Release &, QString path, Snapshot &, Publish, const std::atomic_bool &);
+Inspection activate(Store &, const Inspection &, const Release &, QString path, QString digest,
+                    Snapshot &, Publish, const std::atomic_bool &);
 Inspection apply(Store &, const Inspection &, const Release &, Snapshot &, Publish,
                  const std::atomic_bool &);
 } // namespace sa

@@ -3,39 +3,39 @@
 namespace sa {
 Inspection apply(Store &store, const Inspection &old, const Release &r, Snapshot &s,
                  Publish publish, const std::atomic_bool &stop) {
+    return activate(store, old, r, store.base + "/download", q(r.digest).mid(7), s, publish, stop);
+}
+Inspection activate(Store &store, const Inspection &old, const Release &r, QString path,
+                    QString hash, Snapshot &s, Publish publish, const std::atomic_bool &stop) {
+    if (hash.size() != 64 || (!r.digest.empty() && q(r.digest) != "sha256:" + hash))
+        throw Failure{Phase::Integrity};
+    if (!store.pending())
+        store.prepare();
+    s.operation = old.game.tag == r.tag  ? Operation::Repair
+                  : old.game.tag.empty() ? Operation::Install
+                                         : Operation::Update;
     auto phase = [&](Phase p) {
         s.phase = p;
         publish(s);
     };
     phase(Phase::Installing);
-    auto path = store.base + "/download";
-    auto arch = q(old.game.platform);
-    if (q(r.asset).contains("macos-universal"))
-        arch = "macos-universal";
-    if (q(r.asset).contains("macos-arm64"))
-        arch = "macos-arm64";
-    auto known = profile(q(r.tag), arch);
-    auto hash = hashFile(path);
-    if (!known.isEmpty() && known["digest"] != hash)
+    auto arch = q(r.platform.empty() ? old.game.platform : r.platform);
+    if (arch.isEmpty())
+        arch = platform();
+    if (q(r.asset) != assetName(q(r.tag), arch))
         throw Failure{Phase::Integrity};
-    auto files = unpack(path, q(r.asset), {}, &stop);
-    if ((!known.isEmpty() && known["files"].toObject() != files) || !files.contains(executable()))
+    auto files = unpack(path, q(r.asset), {}, &stop, {}, hash);
+    if (!files.contains(executable()))
         throw Failure{Phase::Integrity};
-    for (auto key : {"data/script/main.scm", "data/script/script.img", "text/american.gxt",
-                     "models/padbtns.txd"})
-        if (!files.contains(key))
-            throw Failure{Phase::Integrity};
     qint64 needed = 1024 * 1024;
     for (auto v : files)
         needed += v.toObject()["size"].toInteger();
     auto available = QStorageInfo(store.root).bytesAvailable();
     requireSpace(needed, available);
-    if (unpack(path, q(r.asset), store.stage, &stop, store.root) != files)
+    if (unpack(path, q(r.asset), store.stage, &stop, store.root, hash) != files)
         throw Failure{Phase::Integrity};
     Plan plan;
     for (auto key : files.keys()) {
-        if (old.protectedPaths.contains(key.toLower()))
-            continue;
         if (key.startsWith("gtasa-pc.app/"))
             continue;
         auto actual = fingerprint(store.root + "/" + key);
@@ -64,9 +64,19 @@ Inspection apply(Store &store, const Inspection &old, const Release &r, Snapshot
     plan[bundle] = {fingerprint(store.root + "/" + bundle),
                     fingerprint(store.stage + "/" + bundle)};
 #endif
+    for (auto i = old.owned.cbegin(); i != old.owned.cend(); ++i) {
+        if (files.contains(i.key()) || i.key().startsWith("gtasa-pc.app/"))
+            continue;
+        if (fingerprint(store.root + "/" + i.key()) != i.value())
+            throw Failure{Phase::Protected, i.key().toStdString()};
+        plan[i.key()] = {i.value(), {}};
+    }
     auto receipt = QString(".sa_modern_launcher/receipt.json");
     QDir().mkpath(store.stage + "/.sa_modern_launcher");
-    saveJson(store.stage + "/" + receipt, {{"schema", 1},
+    saveJson(store.stage + "/" + receipt, {{"schema", 2},
+                                           {"releaseId", QString::number(r.id)},
+                                           {"assetId", QString::number(r.assetId)},
+                                           {"asset", q(r.asset)},
                                            {"tag", q(r.tag)},
                                            {"platform", arch},
                                            {"archive", hash},
@@ -79,7 +89,8 @@ Inspection apply(Store &store, const Inspection &old, const Release &r, Snapshot
             throw Failure{Phase::Interrupted};
         if (!i->before.isEmpty())
             store.move(i.key(), true);
-        store.move(i.key(), false);
+        if (!i->after.isEmpty())
+            store.move(i.key(), false);
     }
     phase(Phase::Verifying);
     for (auto i = plan.begin(); i != plan.end(); ++i)

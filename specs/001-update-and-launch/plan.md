@@ -1,16 +1,21 @@
-# Implementation Plan: Update and launch sa_modern in the current folder
+# Implementation Plan: Install, update and launch sa_modern in portable and installed modes
 
-**Branch**: `feature/001-update-and-launch` | **Date**: 2026-12-31 | **Spec**: [spec.md](spec.md)
+**Branch**: `feature/001-update-and-launch` | **Date**: 2027-01-01 | **Spec**: [spec.md](spec.md)
 
-**Input** — [Approved update-and-launch specification](spec.md) and the requirement to
+**Input** — [Update-and-launch specification](spec.md) and the requirement to
 share as much logic as possible across user interfaces and operating systems.
 
 ## Summary
 
-Build one headless workflow for checking, updating, recovering and starting the game.
-The desktop app translates its decisions into the 22 UI states. Platform
-differences stay at the edges. Running the same workflow with fake services and no
-window must yield the same decisions as the desktop app.
+Use one headless workflow for both modes. Resolve storage from distribution
+identity and user choices, then discover original game data. Derive runtime
+integrity from verified official packages and retain every verified download.
+Use the selected game folder directly without copying or managing its assets. The game resolves overlapping files. Installed
+Settings exposes only the original game data path. Export produces an independent
+portable copy without changing the installed launcher.
+
+This design supersedes the current-folder plan. Regenerate tasks before implementation.
+Prior captures and native runs establish a baseline only.
 
 ## Technical Context
 
@@ -18,28 +23,29 @@ window must yield the same decisions as the desktop app.
 | --- | --- |
 | Language and build | C++20, CMake 3.24+, separate library targets in one project |
 | Primary dependencies | Standard library in core, Qt 6.5+ Core and Network for services, Widgets for desktop, libarchive for ZIP and tar.xz |
-| Storage | Read-only bundled fingerprints, root-local receipt, staging, backup and recovery journal. No database or global game settings |
+| Storage | Relative portable roots or host-standard per-user directories. Durable archive collection, transaction journal, protected host evidence and versioned preferences |
 | Testing | CTest for headless and integration scenarios, Qt Test for presentation and input, native screenshot review |
 | Targets | Windows, Linux GNOME and macOS with compatible game assets. See [platform matrix](contracts/release.md) |
 | Project type | Desktop launcher with a reusable in-process library |
-| Performance | Visible progress within one second of transfer, failed-check warning within 30 seconds, bounded streaming buffers, zero game downloads for intact current copies |
-| Constraints | Existing co-located game, startup working folder only, official stable releases, no downgrade, no automatic fallback after update failure |
-| Scale | One session per game root, one update at a time, one successful handoff, 22 states across three platforms |
+| Performance | Progress within one second, lookup uncertainty by 30 seconds, transfer stall at 30 idle seconds. No fixed local deadline. Stream large files. |
+| Constraints | Official stable releases only, independently trusted imports, no downgrade, no automatic fallback or package eviction |
+| Scale | One writer per affected root, one handoff per attempt. Retain multiple releases and architectures subject to available disk space. |
 
 ## Constitution Check
 
-[Constitution v3.0.0](../../.specify/memory/constitution.md). Entry passed before research
-for UI 01. The additional UI 02 views are approved on all three platforms.
-Runtime evidence remains due.
+[Constitution v5.0.0](../../.specify/memory/constitution.md) governs this design.
+Entry review uses the [recorded UI 01–05 decisions](spec.md#maintainer-decision).
+Almamu approved UI 05 on 2027-01-01. The plan uses direct game-folder access and runtime-only repair. Native validation remains due before acceptance.
 
-| Principles | Entry evidence | Post-design verification |
-| --- | --- | --- |
-| I, VI | Approved existing-folder scope on three desktops | Validate folder and prerequisites before mutation, use host launch conventions and UI policies. No first-install or settings changes. |
-| II | Stable game releases only for this feature | Check exact assets and digests, test no downgrade, missing asset and repeat run. |
-| III–V | Protect user files and keep failed updates recoverable | Test confinement, child environment, inventory differences, crash recovery and blocked launches. |
-| VII–IX | No source build, launcher self-update or package integration in this slice | Preserve those separate obligations. No implicit package, branch or mirror fallback. |
-| X | Almamu approved UI 01 and UI 02 on all three platforms on 2026-12-31 | Use the [approved guides](spec.md#maintainer-decision). Compare running screenshots and keyboard behavior before acceptance. Reapprove changes before continuing. |
-| Governance | Feature branch based on local develop | Submit work by PR to develop. Tagging and publication remain separate. |
+| Principles | Design and acceptance gate |
+| --- | --- |
+| I, VI | Zero, one and multiple candidates, editable overrides, settings persistence, native controls and user isolation. Verify every host with SC-010–011. |
+| II, III | Stable GitHub release assets, exact sums, separate data, protected edits and no downgrade. Verify SC-001–002 and SC-004–008. |
+| IV, V | Check actual handoff paths and child environment, fail safely, recover interrupted work and gate explicit play. Verify SC-003–004, SC-007, SC-009 and SC-013–015. |
+| VII–IX | Source builds, launcher updates and package publishing remain separate. Preserve package-manager ownership. No fallback to other sources. |
+| X | UI 05 supersedes affected UI 03–04 views and retires S04b. Compare all applicable running states at both scales before acceptance. Return design changes for approval. |
+| XI | Portable relocation, installed defaults, offline trust, permanent retention, migration and independent export. Verify SC-010–013 and SC-016. |
+| Governance | Keep work on the feature branch with PR to develop. Record native evidence before merge. |
 
 ## Project Structure
 
@@ -47,10 +53,13 @@ Runtime evidence remains due.
 
 - [Research and decisions](research.md)
 - [Data model, transitions and recovery](data-model.md)
+- [Edition checks and direct handoff](contracts/catalog.md)
+- [Storage and migration](contracts/storage.md)
+- [Library and portable export](contracts/transfer.md)
 - [Session and UI contract](contracts/session.md)
 - [Release, filesystem and process contract](contracts/release.md)
 - [Validation quickstart](quickstart.md)
-- [Approved visual guide](ui/review.html) and [quality checklist](checklists/requirements.md)
+- [Storage guide](ui/storage.html), [earlier guides](ui/review.html) and [quality checklist](checklists/requirements.md)
 
 ### Source Code (repository root)
 
@@ -62,13 +71,13 @@ src/
   adapters/       GitHub transport, inventories, archive reader, transaction store, process start
     platform/     Host file guarantees, executable inspection and child descriptors
   presentation/   Shared snapshot-to-view mapping, messages, action roles and platform policy
-  desktop/        Qt window, controls and keyboard bindings
-  app/            Composition root, startup directory capture and application lifetime
+  desktop/        Qt windows, native pickers, controls and keyboard bindings
+  app/            Composition root, distribution and host discovery and application lifetime
   core/catalog/   Edition and file records, compatible asset groups
   core/validation/ Base edition and independent runtime validation
-  core/installation/ Pure per-file decisions shared with future installation
-tools/catalog/    Offline edition and release fingerprint generation
-resources/catalog/ Reviewed metadata only, no game content
+  core/installation/ Pure per-file decisions for runtime installation and repair
+tools/catalog/    Offline base edition metadata only
+resources/catalog/ PC and PS2 references only, no release inventories
 tests/
   core/           Deterministic transition and policy tests
   integration/    Archive fixtures, simulated failures, recovery and child handoff
@@ -83,23 +92,34 @@ Keep platform differences as small policies or adapter functions within shared t
 
 ### Execution and reuse
 
-1. Capture the working folder once. Run the session on a serialized worker queue.
-   Isolate blocking disk work from network timers and UI delivery. Tag asynchronous
-   completions so old attempts cannot change a new session.
-2. Share inventory comparison, integrity decisions, progress calculation, retry and
-   recovery rules across every host. The same verified archive reader supplies
-   catalog generation and runtime staging. Keep transport and path handling outside
-   the pure decision code.
-3. Deliver immutable snapshots to the UI thread. One presenter maps data to words,
-   actions and focus. One window renders the result. Only the core permits actions.
-   Use this same boundary for UI previews and headless tests.
-4. Verify the [acceptance scenarios](quickstart.md) in layers. FR-001–004 and FR-007
-   cover inspection and selection, FR-005–006 and FR-008–009 cover safe delivery and
-   launch, and FR-010 spans host adapters and UI. FR-011–012 require [archive and edition validation](contracts/catalog.md).
-   Report SC-001–005 separately.
+1. **Initialize (FR-001, FR-019–021)** — Replace the working-directory-only
+   entry in `src/app/main.cpp` with injected distribution identity and host paths.
+   Keep selection, reset, permissions and migration decisions in core. Platform
+   adapters resolve paths, secure records and native process descriptors.
+2. **Inspect (FR-002–004, FR-012–014, FR-024)** — Separate source, runtime and
+   library observations in `src/adapters/inspect.cpp`. Remove bundled release
+   profiles, generation mode and test dependencies from `resources/catalog/releases/`,
+   `tools/catalog/main.cpp`, `cmake/Desktop.cmake` and `tests/CMakeLists.txt`.
+   Keep edition references. Stream archive validation without extracting on repeat.
+3. **Coordinate (FR-005–007, FR-018, FR-025)** — Replace the single check deadline
+   and boolean work request with typed effects. Run local I/O apart from the
+   monotonic lookup and transfer timers. Serialize decisions, reject stale results
+   and gate launch on settings, uncertainty, cancellation and fresh validation.
+4. **Persist (FR-008–009, FR-011, FR-015, FR-017)** — Commit verified library
+   entries separately from runtime activation. Use the existing journaling and
+   safe file adapters for staged runtime files, rollback and identity rechecks. Preserve
+   both old packages and the user's edits. Reuse validators on retry and repair.
+5. **Present and start (FR-010, FR-016)** — Send immutable snapshots through
+   the shared presenter. Desktop hosts dialogs and input only. Verify child paths
+   against direct launches and document upstream file selection without merging.
+6. **Transfer (FR-022–023, FR-026)** — Separate archive selection from full
+   portable export. Implement host-bound evidence checks in platform adapters.
+   Package relocatable payloads in the desktop install rules. Validate each on a
+   clean supported host with the source unavailable before accepting export.
 
-Use the [launcher test matrix and archive limits](contracts/release.md) as proposed
-baselines. The shared core owns file classification. Platform adapters supply file
-observations and execute authorized writes. Presentation receives decisions only.
+## Verification and handoff
 
-The design ends at Phase 1. No implementation tasks or application code are included.
+Phase 0 decisions are in [research.md](research.md). Phase 1 ends with the model,
+five contracts and [validation guide](quickstart.md) for SC-001–016. Keep the
+five-player walkthrough deferred. Update README and release compatibility guidance
+during implementation. No new application code or tasks are part of this phase.

@@ -1,15 +1,21 @@
+#include "platform/root.hpp"
 #include "update.hpp"
 namespace sa {
 Store::Store(QString path)
     : root(path), base(path + "/.sa_modern_launcher"), stage(base + "/stage"),
-      backup(base + "/backup") {}
-static QJsonObject owner(QString root) {
-    return {{"app", "sa_modern_launcher"}, {"schema", 1}, {"root", root}};
+      backup(base + "/backup"), rootIdentity(directoryIdentity(root)) {}
+static QJsonObject owner(QString) {
+    return {{"app", "sa_modern_launcher"}, {"schema", 2}, {"root", "."}};
 }
 void Store::validate() const {
+    if (rootIdentity.isEmpty() || directoryIdentity(root) != rootIdentity)
+        throw Failure{Phase::RecoveryFailed};
     QFileInfo info(base);
-    if (info.isSymLink() || info.canonicalFilePath() != base ||
-        readJson(base + "/owner.json") != owner(root))
+    if (info.isSymLink() || info.isJunction() || info.canonicalFilePath() != base ||
+        QFileInfo(base + "/owner.json").isSymLink() ||
+        (readJson(base + "/owner.json") != owner(root) &&
+         readJson(base + "/owner.json") !=
+             QJsonObject{{"app", "sa_modern_launcher"}, {"schema", 1}, {"root", root}}))
         throw Failure{Phase::RecoveryFailed};
     for (auto file : QDir(base).entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::System |
                                               QDir::NoDotAndDotDot)) {
@@ -32,6 +38,8 @@ static void persist(QString base, QJsonObject data) {
     syncPath(base);
 }
 void Store::prepare() {
+    if (rootIdentity.isEmpty() || directoryIdentity(root) != rootIdentity)
+        throw Failure{Phase::RecoveryFailed};
     if (!QFileInfo::exists(base)) {
         if (!QDir().mkdir(base))
             throw Failure{Phase::Permission};
@@ -43,7 +51,10 @@ void Store::prepare() {
     validate();
     if (pending())
         throw Failure{Phase::RecoveryFailed};
-    persist(base, {{"phase", "staging"}, {"root", root}, {"id", QUuid::createUuid().toString()}});
+    persist(base, {{"phase", "staging"},
+                   {"root", root},
+                   {"identity", rootIdentity},
+                   {"id", QUuid::createUuid().toString()}});
     if (!QDir().mkdir(stage) || !QDir().mkdir(backup))
         throw Failure{Phase::Permission};
 }
@@ -85,6 +96,7 @@ void Store::move(QString path, bool save) {
     persist(base, j);
 }
 void Store::commit() {
+    validate();
     auto j = readJson(base + "/journal.json");
     if (j["phase"] != "applying")
         throw Failure{Phase::RecoveryFailed};

@@ -36,6 +36,8 @@ void Store::recover() {
         return;
     auto j = readJson(base + "/journal.json");
     auto phase = j["phase"].toString();
+    if (j.contains("identity") && j["identity"] != rootIdentity)
+        throw Failure{Phase::RecoveryFailed};
     if (j["root"] != root || QUuid(j["id"].toString()).isNull())
         throw Failure{Phase::RecoveryFailed};
     if (phase == "committed" || phase == "staging" || phase == "restored") {
@@ -73,7 +75,8 @@ void Store::recover() {
         auto old = item["old"].toString(), fresh = item["new"].toString();
         auto live = root + "/" + path, bak = backup + "/" + path;
         auto now = fingerprint(live);
-        if (fresh.size() != 64 || (!old.isEmpty() && old.size() != 64))
+        if ((fresh.size() != 64 && !(fresh.isEmpty() && old.size() == 64)) ||
+            (!old.isEmpty() && old.size() != 64))
             throw Failure{Phase::RecoveryFailed};
         if (item["backup"] != q(Transaction::backupPath(path.toStdString())) ||
             !item["old"].isString() || !item["new"].isString())

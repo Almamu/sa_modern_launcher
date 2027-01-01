@@ -2,6 +2,11 @@
 #include "adapters/network.hpp"
 using namespace sa;
 int main() {
+    CHECK(!allowedUrl(QUrl("https://user@github.com/")));
+    CHECK(!allowedUrl(QUrl("https://github.com:123/")));
+    CHECK(!stalled(29999, 0));
+    CHECK(stalled(30000, 0));
+    CHECK(!stalled(90000, 85000));
     CHECK(!allowedUrl(QUrl("https://github.com.invalid/")));
     CHECK(!allowedUrl(QUrl("http://github.com/")));
     CHECK(allowedUrl(QUrl("https://release-assets.githubusercontent.com/")));

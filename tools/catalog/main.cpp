@@ -6,15 +6,13 @@ using namespace sa;
 int main(int argc, char **argv) {
     QCoreApplication app(argc, argv);
     auto args = app.arguments();
-    if (argc != 5) {
-        qWarning() << "catalog_tool PC_ROOT PS2_ROOT RELEASES OUTPUT";
+    if (argc != 4) {
+        qWarning() << "catalog_tool PC_ROOT PS2_ROOT OUTPUT";
         return 2;
     }
-    auto out = args[4] + "/";
+    auto out = args[3] + "/";
     try {
-        if (!QDir(args[3]).exists() || QDir(args[3]).entryList({"v*"}, QDir::Dirs).isEmpty())
-            throw Failure{Phase::Invalid};
-        for (auto dir : {"pc", "ps2", "releases"})
+        for (auto dir : {"pc", "ps2"})
             QDir().mkpath(out + dir);
         QJsonObject index{{"schema", 1}};
         for (bool disc : {false, true}) {
@@ -41,35 +39,6 @@ int main(int argc, char **argv) {
                                     {"depends", disc ? "pc/1.0-us" : ""}};
         }
         saveJson(out + "editions.json", index);
-        for (auto tag : QDir(args[3]).entryList({"v*"}, QDir::Dirs)) {
-            if (!version(tag.toStdString()))
-                throw Failure{Phase::Integrity};
-            auto root = args[3] + "/" + tag + "/";
-            QFile sum(root + "SHA256SUMS");
-            if (!sum.open(QFile::ReadOnly))
-                throw Failure{Phase::Integrity};
-            auto sums = sum.readAll();
-            auto m = readJson(root + "meta.json");
-            QJsonObject catalog;
-            for (auto platform : {"linux-x86-64", "linux-i386", "linux-aarch64", "windows-x86",
-                                  "windows-x64", "macos-arm64", "macos-universal"}) {
-                auto release = discover(m, platform);
-                if (!release.assetId)
-                    continue;
-                auto name = q(release.asset);
-                auto digest = expectedDigest(sums, name);
-                if (tag != q(release.tag) || digest != hashFile(root + name) ||
-                    (!release.digest.empty() && q(release.digest) != "sha256:" + digest))
-                    throw Failure{Phase::Integrity};
-                auto files = unpack(root + name, name);
-                qInfo() << name << files.size();
-                catalog[platform] =
-                    QJsonObject{{"asset", name}, {"digest", digest}, {"files", files}};
-            }
-            if (catalog.isEmpty())
-                throw Failure{Phase::Integrity};
-            saveJson(out + "releases/" + tag + ".json", catalog);
-        }
     } catch (Failure f) {
         qWarning() << int(f.phase) << q(f.detail);
         return 1;

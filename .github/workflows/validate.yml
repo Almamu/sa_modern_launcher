@@ -11,6 +11,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Reject game release catalogs
+        shell: bash
+        run: |
+          test ! -d resources/catalog/releases
+          ! grep -ER 'catalog/releases|catalog/runtime' cmake CMakeLists.txt src
       - name: Portable core
         run: |
           cmake -S . -B build/core -DSA_CORE_ONLY=ON
@@ -24,7 +29,7 @@ jobs:
           echo "LibArchive_ROOT=$(brew --prefix libarchive)" >> "$GITHUB_ENV"
       - if: runner.os == 'Windows'
         run: |
-          vcpkg install "libarchive[lzma]:x64-windows"
+          vcpkg install "libarchive[core,lzma]:x64-windows"
           "CMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" >> $env:GITHUB_ENV
       - uses: jurplel/install-qt-action@v4
         with:
@@ -32,16 +37,53 @@ jobs:
       - name: Build and verify
         shell: bash
         run: |
-          cmake -S . -B build/desktop
+          cmake -S . -B build/desktop -DCMAKE_BUILD_TYPE=Release
           cmake --build build/desktop --config Release --parallel 3
           cmake --build build/desktop --target catalog_tool --config Release
           for label in workflow transaction presentation; do
             ctest --test-dir build/desktop -C Release -L "$label" --no-tests=error --output-on-failure
           done
+          if [[ "$RUNNER_OS" == Windows ]]; then export QT_QPA_FONTDIR="C:/Windows/Fonts"; fi
           for scale in 1 1.5; do
             SA_CAPTURE_DIR="$PWD/build/screens/$scale" QT_SCALE_FACTOR="$scale" ctest --test-dir build/desktop -C Release -R '^replay$' --no-tests=error --output-on-failure
+          done
+      - name: Verify deployment and update ownership
+        shell: bash
+        run: |
+          set -eu
+          cmake --install build/desktop --config Release --prefix "$PWD/build/standalone"
+          payload="$PWD/build/standalone/bin"
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            payload="$PWD/build/standalone"
+            codesign --verify --deep --strict "$payload/sa_modern_launcher.app"
+          elif [[ "$RUNNER_OS" == Linux ]]; then
+            # Supply the Qt ABI used by this runner outside its SDK search path.
+            mkdir -p "$payload/lib" "$payload/platforms" "$payload/tls"
+            for lib in Core Gui Network Widgets DBus XcbQpa; do
+              cp -L "$QT_ROOT_DIR/lib/libQt6$lib.so.6" "$payload/lib/"
+            done
+            cp "$QT_ROOT_DIR"/plugins/platforms/libq{offscreen,xcb}.so "$payload/platforms/"
+            cp "$QT_ROOT_DIR"/plugins/tls/*.so "$payload/tls/"
+            printf '[Paths]\nPrefix=.\nPlugins=.\n' > "$payload/qt.conf"
+            readelf -d "$payload/sa_modern_launcher" | grep -F '$ORIGIN/lib'
+            if readelf -d "$payload/sa_modern_launcher" | grep -E '/nix/store|/build/|/Qt/'; then exit 1; fi
+          else
+            test -f "$payload/platforms/qwindows.dll"
+            test -f "$payload/Qt6Core.dll"
+          fi
+          for variant in installed package-managed; do
+            folder="build/$variant"
+            cmake -S . -B "$folder" -DCMAKE_BUILD_TYPE=Release -DLAUNCHER_DISTRIBUTION="$variant" -DSA_PORTABLE_PAYLOAD="$payload"
+            cmake --build "$folder" --config Release --parallel 3 --target sa_modern_launcher storage offline_start child
+            cmake --install "$folder" --config Release --prefix "$PWD/$folder/stage"
+            export SA_TEST_PAYLOAD="$PWD/$folder/stage/bin/Portable"
+            if [[ "$RUNNER_OS" == macOS ]]; then export SA_TEST_PAYLOAD="$PWD/$folder/stage/Portable"; fi
+            if [[ "$RUNNER_OS" == Windows ]]; then export SA_TEST_PAYLOAD="$(cygpath -m "$SA_TEST_PAYLOAD")"; fi
+            test -s "$SA_TEST_PAYLOAD/payload.json"
+            ctest --test-dir "$folder" -C Release -R '^(storage|offline_start)$' --no-tests=error --output-on-failure
           done
       - uses: actions/upload-artifact@v4
         with:
           name: previews-${{ matrix.os }}
           path: build/screens/
+          if-no-files-found: error

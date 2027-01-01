@@ -3,8 +3,8 @@
 #include <archive.h>
 #include <archive_entry.h>
 #ifdef Q_OS_WIN
-#include <bcrypt.h>
 #include <windows.h>
+#include <bcrypt.h>
 #elif defined(Q_OS_MACOS)
 #include <CommonCrypto/CommonDigest.h>
 #endif
@@ -90,7 +90,7 @@ void saveJson(QString path, QJsonObject data) {
         throw Failure{Phase::Permission, path.toStdString()};
 }
 QJsonObject unpack(QString file, QString name, QString dest, const std::atomic_bool *stop,
-                   QString root) {
+                   QString root, QString expected) {
     if (root.isEmpty())
         root = dest;
     std::unique_ptr<archive, decltype(&archive_read_free)> ar(archive_read_new(),
@@ -104,8 +104,22 @@ QJsonObject unpack(QString file, QString name, QString dest, const std::atomic_b
     } else
         archive_read_support_format_zip(a);
     QFile input(file);
-    if (!input.open(QFile::ReadOnly) ||
-        archive_read_open_fd(a, input.handle(), 65536) != ARCHIVE_OK)
+    if (!input.open(QFile::ReadOnly) || QFileInfo(input).isSymLink())
+        throw Failure{Phase::Integrity};
+    if (!expected.isEmpty()) {
+        QCryptographicHash sha(QCryptographicHash::Sha256);
+        while (!input.atEnd()) {
+            if (stop && *stop)
+                throw Failure{Phase::Interrupted};
+            const auto part = input.read(1024 * 1024);
+            if (part.isEmpty())
+                throw Failure{Phase::Integrity};
+            sha.addData(part);
+        }
+        if (sha.result().toHex() != expected || !input.seek(0))
+            throw Failure{Phase::Integrity};
+    }
+    if (archive_read_open_fd(a, input.handle(), 65536) != ARCHIVE_OK)
         throw Failure{Phase::Integrity};
     QSet<QString> seen;
     QJsonObject files;
@@ -169,6 +183,8 @@ QJsonObject unpack(QString file, QString name, QString dest, const std::atomic_b
         files[path] = QJsonObject{{"digest", QString(hash.result().toHex())},
                                   {"size", size},
                                   {"exec", exec},
+                                  {"mode", int(archive_entry_perm(e) & 0777)},
+                                  {"target", link ? linkTarget : ""},
                                   {"link", link},
                                   {"required", !(path.endsWith(".pdb") || path.endsWith(".txt") ||
                                                  path.startsWith("licences/"))}};

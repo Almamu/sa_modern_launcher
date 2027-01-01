@@ -12,6 +12,7 @@ Release discover(QJsonObject m, QString platform) {
         return {};
     r.id = m["id"].toInteger();
     r.tag = tag.toStdString();
+    r.platform = platform.toStdString();
     for (auto v : m["assets"].toArray()) {
         auto a = v.toObject();
         if (a["name"] == "SHA256SUMS" && a["state"] == "uploaded" && a["id"].toInteger() > 0) {
@@ -62,13 +63,16 @@ bool allowedUrl(const QUrl &u) {
 }
 void fetch(QUrl url, const std::atomic_bool &stop, QDeadlineTimer deadline, Sink sink) {
     QNetworkAccessManager net;
-    net.setTransferTimeout(30000);
+    QElapsedTimer clock;
+    clock.start();
+    qint64 lastByte = 0;
+    net.setTransferTimeout(0);
     for (int hop = 0; hop <= 4; hop++) {
         if (!allowedUrl(url) || stop || deadline.hasExpired())
             throw Failure{Phase::Interrupted};
         QNetworkRequest req(url);
         req.setHeader(QNetworkRequest::UserAgentHeader, "sa_modern_launcher");
-        req.setRawHeader("Accept", url.path().endsWith("/releases/latest")
+        req.setRawHeader("Accept", !url.path().contains("/releases/assets/")
                                        ? "application/vnd.github+json"
                                        : "application/octet-stream");
         req.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
@@ -84,6 +88,7 @@ void fetch(QUrl url, const std::atomic_bool &stop, QDeadlineTimer deadline, Sink
                 reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200)
                 return;
             try {
+                lastByte = clock.elapsed();
                 sink(data, reply->header(QNetworkRequest::ContentLengthHeader).toLongLong());
             } catch (...) {
                 failure = std::current_exception();
@@ -93,13 +98,16 @@ void fetch(QUrl url, const std::atomic_bool &stop, QDeadlineTimer deadline, Sink
         QObject::connect(reply, &QIODevice::readyRead, &loop, drain);
         QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
         QObject::connect(&timer, &QTimer::timeout, &loop, [&] {
-            if (stop || deadline.hasExpired())
+            if (stop || deadline.hasExpired() || stalled(clock.elapsed(), lastByte))
                 loop.quit();
         });
         timer.start(50);
         loop.exec();
         timer.stop();
         drain();
+        if (!stop && !deadline.hasExpired() && stalled(clock.elapsed(), lastByte) &&
+            !reply->isFinished())
+            throw Failure{Phase::Stalled};
         if (failure)
             std::rethrow_exception(failure);
         if (stop || deadline.hasExpired() || reply->error() != QNetworkReply::NoError ||
@@ -124,5 +132,27 @@ QByteArray request(QString url, const std::atomic_bool &stop, QDeadlineTimer dea
         result += data;
     });
     return result;
+}
+} // namespace sa
+
+#include "library.hpp"
+namespace sa {
+QString officialDigest(const SavedPackage &p, const std::atomic_bool &stop) {
+    if (!version(p.release.tag))
+        throw Failure{Phase::Integrity};
+    auto base = QStringLiteral("https://api.github.com/repos/Almamu/sa_modern/releases/");
+    auto metadata = QJsonDocument::fromJson(
+                        request(base + "tags/" + q(p.release.tag), stop, QDeadlineTimer(29000)))
+                        .object();
+    auto release = discover(metadata, q(p.release.platform));
+    if (release.tag != p.release.tag || !release.assetId || !release.checksumsId ||
+        release.asset != p.release.asset || (release.size && release.size != p.release.size))
+        throw Failure{Phase::Integrity};
+    auto sums = request(base + "assets/" + QString::number(release.checksumsId), stop,
+                        QDeadlineTimer(29000));
+    auto digest = expectedDigest(sums, q(release.asset));
+    if (!release.digest.empty() && q(release.digest) != "sha256:" + digest)
+        throw Failure{Phase::Integrity};
+    return digest;
 }
 } // namespace sa

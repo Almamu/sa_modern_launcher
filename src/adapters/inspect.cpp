@@ -1,12 +1,11 @@
+#include "platform/root.hpp"
+#include "platform/trust.hpp"
 #include "inspect.hpp"
 #include "core/validation/installation.hpp"
 #ifdef Q_OS_MACOS
 #include <unistd.h>
 #endif
 namespace sa {
-QJsonObject profile(QString tag, QString arch) {
-    return readJson(":/catalog/releases/" + tag + ".json").value(arch).toObject();
-}
 bool directPath(const QFileInfo &info) {
     const auto canonical = info.canonicalFilePath();
     auto path = info.absoluteFilePath();
@@ -93,122 +92,127 @@ bool matchesInstalled(const QString &root, const QString &path, const QJsonObjec
                {expected["digest"].toString().toStdString(), quint64(expected["size"].toInteger())},
                size, digestAt(root, path).toStdString());
 }
+BaseSource inspectSource(QString root, const std::atomic_bool &stop, QJsonObject pc,
+                         QJsonObject disc) {
+    BaseSource source{root.toStdString(), directoryIdentity(root).toStdString(), "pc-1.0-us"};
+    if (source.identity.empty())
+        throw Failure{Phase::Invalid, source.path};
+    if (pc.isEmpty()) {
+        pc = readJson(":/catalog/pc/1.0-us.json");
+        disc = readJson(":/catalog/ps2/sles-52541-1.03.json");
+    }
+    if (pc.isEmpty())
+        throw Failure{Phase::Invalid, "catalog"};
+    MapEvidence map;
+    for (auto key : pc.keys()) {
+        if (stop)
+            throw Failure{Phase::Interrupted};
+        auto record = pc.value(key).toObject();
+        if (!record["required"].toBool())
+            continue;
+        auto path = record["destination"].toString();
+        auto alternative = disc.value(key).toObject();
+        auto group = alternative["group"].toString().toStdString();
+        QStringList variants{path, key};
+        variants << key.left(key.lastIndexOf('/') + 1) + path.section('/', -1);
+        if (!alternative.isEmpty()) {
+            auto upper = alternative["source"].toString();
+            variants << upper;
+            if (key.startsWith("data/maps/"))
+                variants << "data/maps/" + upper.mid(10)
+                         << path.left(path.lastIndexOf('/') + 1) + upper.section('/', -1);
+        }
+        variants.removeDuplicates();
+        AssetStatus status = AssetStatus::Missing;
+        for (const auto &candidate : variants) {
+            if (!safeName(candidate))
+                continue;
+            QFileInfo info(root + "/" + candidate);
+            if (!info.isFile() || !info.isReadable() || info.isSymLink() || !directPath(info) ||
+                info.size() <= 0)
+                continue;
+            auto hash = digestAt(root, candidate);
+            if (hash.isEmpty())
+                continue;
+            const auto exact = [&](const QJsonObject &r) {
+                return r["size"].toInteger() == info.size() && r["digest"] == hash;
+            };
+            status = assetStatus(true, info.size(), exact(record), exact(alternative));
+            path = candidate;
+            break;
+        }
+        if (status == AssetStatus::Missing || (group == "map" && !map.observe(status)))
+            throw Failure{Phase::Invalid, path.toStdString()};
+        source.assets.push_back({path.toStdString(), group, status});
+    }
+    if (!eligible(source))
+        throw Failure{Phase::Invalid, source.path};
+    return source;
+}
 Inspection inspect(QString root, const std::atomic_bool &stop, QJsonObject target, QString tag) {
     Inspection result;
     auto &g = result.game;
-    auto exe = executable();
-    auto arch = platform();
+    const auto exe = executable();
     g.executable = exe.toStdString();
+    g.platform = platform().toStdString();
     auto fail = [&](QString path, Phase reason = Phase::Invalid) {
         g.blocker = reason;
         g.problem = path.toStdString();
         return result;
     };
-    auto fingerprint = digestAt(root, exe);
-    if (!nativeHeader(root + "/" + exe) || fingerprint.isEmpty() ||
-        !QFileInfo(root + "/" + exe).isExecutable())
-        return fail(exe);
-    g.fingerprint = fingerprint.toStdString();
-    auto pc = readJson(":/catalog/pc/1.0-us.json"),
-         disc = readJson(":/catalog/ps2/sles-52541-1.03.json");
-    if (pc.isEmpty() || disc.isEmpty())
-        return fail("catalog");
-    QStringList hosts{arch};
-#ifdef Q_OS_WIN
-    if (arch == "windows-x64")
-        hosts << "windows-x86";
-#elif defined(Q_OS_MACOS)
-    if (QSysInfo::currentCpuArchitecture() == "arm64")
-        hosts << "macos-arm64";
-#endif
-    for (auto file : QDir(":/catalog/releases").entryList({"*.json"}, QDir::Files)) {
-        for (auto h : hosts) {
-            auto candidate = profile(file.chopped(5), h)["files"].toObject();
-            if (candidate.value(exe).toObject()["digest"] == fingerprint) {
-                target = candidate;
-                tag = file.chopped(5);
-                arch = h;
-            }
-        }
-    }
-    g.platform = arch.toStdString();
-    g.tag = tag.toStdString();
-    bool trusted =
-        !tag.isEmpty() && trustedInventory(profile(tag, arch)["files"].toObject(), target);
-    auto known = target.isEmpty() ? profile("v0.5.0", arch)["files"].toObject() : QJsonObject{};
     if (target.isEmpty()) {
-        for (auto path : known.keys()) {
-            if (!known.value(path).toObject()["required"].toBool() || path == exe)
-                continue;
-            if (!QFileInfo(root + "/" + path).isFile())
-                return fail(path);
-        }
-        // An unrecognized binary never grants write authority.
-        if (pc.value(exe).toObject()["digest"] == fingerprint)
-            return fail(exe);
-        for (auto p : {"data/script/main.scm", "data/script/script.img", "text/american.gxt",
-                       "models/padbtns.txd"}) {
-            if (digestAt(root, p).isEmpty())
-                return fail(p);
-        }
+        auto receipt = readJson(root + "/.sa_modern_launcher/receipt.json");
+        tag = receipt["tag"].toString();
+        auto arch = receipt["platform"].toString();
+        auto digest = receipt["archive"].toString();
+        target = receipt["files"].toObject();
+        auto id = assetName(tag, arch);
+        if (!version(tag.toStdString()) ||
+            !nativeEvidence().matches(id, inventoryProof(id, digest, target)))
+            return fail("receipt", Phase::Integrity);
+        g.platform = arch.toStdString();
     }
+    if (!target.contains(exe) || !version(tag.toStdString()))
+        return fail(exe, Phase::Integrity);
     result.inventory = target;
-    auto ps2 = disc.value("models/gta3.img").toObject();
-    bool map = QFileInfo(root + "/models/gta3.img").size() == ps2["size"].toInteger();
-    QMap<QString, QString> overlay;
-    for (auto path : target.keys())
-        overlay[path.toLower()] = path;
-    for (auto key : pc.keys()) {
+    g.tag = tag.toStdString();
+    for (const auto &path : target.keys()) {
         if (stop)
             throw Failure{Phase::Interrupted};
-        auto record = pc.value(key).toObject();
-        auto path = record["destination"].toString();
-        auto alternative = disc.value(key).toObject();
-        if (!alternative.isEmpty()) {
-            auto group = alternative["group"].toString().toStdString();
-            auto upper = alternative["source"].toString();
-            QStringList variants{path, key, upper};
-            if (key.startsWith("data/maps/"))
-                variants << "data/maps/" + upper.mid(10)
-                         << path.left(path.lastIndexOf('/') + 1) + upper.section('/', -1);
-            bool found = false;
-            if (group == "independent" || map) {
-                for (auto variant : variants)
-                    if (matchesInstalled(root, variant, alternative)) {
-                        found = true;
-                        break;
-                    }
-            }
-            if (useDisc(group, map, found)) {
-                result.protectedPaths.insert(key);
-                continue;
-            }
-            if (map && group == "map")
-                return fail(path);
+        if (!safeName(path))
+            return fail(path, Phase::Unsafe);
+        const auto item = target.value(path).toObject();
+        QFileInfo file(root + "/" + path);
+        if (!file.exists() && !file.isSymLink()) {
+            result.missing << path;
+            continue;
         }
-        if (overlay.contains(key) || !record["required"].toBool())
-            continue;
-        if (known.contains(path))
-            continue;
-        if (!matchesInstalled(root, path, record))
-            return fail(path);
-        if (record["policy"] == "copy")
-            result.owned[path] = record["digest"].toString();
+        if (!matchesInstalled(root, path, item))
+            return fail(path, Phase::Protected);
+#ifndef Q_OS_WIN
+        if (!file.isSymLink() && item["exec"].toBool() != file.isExecutable())
+            return fail(path, Phase::Conflict);
+#endif
+        result.owned[path] = item["digest"].toString();
     }
-    for (auto path : target.keys()) {
+    if (!result.missing.isEmpty())
+        return fail(result.missing.first());
+    if (!nativeHeader(root + "/" + exe) || !QFileInfo(root + "/" + exe).isExecutable())
+        return fail(exe);
+    QDirIterator entries(root, QDir::Files | QDir::Hidden | QDir::System,
+                         QDirIterator::Subdirectories);
+    while (entries.hasNext()) {
         if (stop)
             throw Failure{Phase::Interrupted};
-        if (result.protectedPaths.contains(path.toLower()))
+        auto path = QDir(root).relativeFilePath(entries.next());
+        if (path.startsWith(".sa_modern_launcher/") || target.contains(path))
             continue;
-        auto item = target.value(path).toObject();
-        if (!matchesInstalled(root, path, item)) {
-            if (item["required"].toBool())
-                return fail(path);
-            continue;
-        }
-        if (trusted)
-            result.owned[path] = item["digest"].toString();
+        if (entries.fileInfo().isSymLink() || entries.fileInfo().isExecutable() ||
+            QStringList{"asi", "dll", "so", "dylib", "exe"}.contains(
+                entries.fileInfo().suffix().toLower()))
+            return fail(path, Phase::Conflict);
     }
+    g.fingerprint = result.owned.value(exe).toStdString();
     return result;
 }
 } // namespace sa

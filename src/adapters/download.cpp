@@ -1,16 +1,16 @@
 #include "network.hpp"
 #include "update.hpp"
 namespace sa {
-void download(const Release &r, QString path, Snapshot &s, Publish publish,
-              const std::atomic_bool &stop) {
+QByteArray download(const Release &r, QString path, Snapshot &s, Publish publish,
+                    const std::atomic_bool &stop) {
     s.total = r.size;
     s.phase = r.size ? Phase::Download : Phase::Streaming;
     publish(s);
     if (!r.assetId || !r.checksumsId)
         throw Failure{Phase::Integrity};
     auto url = QStringLiteral("https://api.github.com/repos/Almamu/sa_modern/releases/assets/");
-    auto digest = expectedDigest(
-        request(url + QString::number(r.checksumsId), stop, QDeadlineTimer(30000)), q(r.asset));
+    auto sums = request(url + QString::number(r.checksumsId), stop, QDeadlineTimer(30000));
+    auto digest = expectedDigest(sums, q(r.asset));
     if (stop)
         throw Failure{Phase::Interrupted};
     if (!r.digest.empty() && "sha256:" + digest != q(r.digest))
@@ -20,6 +20,7 @@ void download(const Release &r, QString path, Snapshot &s, Publish publish,
         fetch(QUrl(url + QString::number(r.assetId)), stop, QDeadlineTimer(QDeadlineTimer::Forever),
               sink);
     });
+    return sums;
 }
 void receive(quint64 size, QString digest, QString path, Snapshot &s, Publish publish,
              std::function<void(Sink)> source) {

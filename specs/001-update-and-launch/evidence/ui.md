@@ -1,5 +1,13 @@
 # Desktop validation
 
+## Direct game data revision, 2027-01-01
+
+See the [96 UI 05 captures](ui05.md). The extended replay produced 70 states at each scale on each host. It checks long path wrapping, Retry focus, keyboard traversal, close events and Return after offline installation. Full verification filenames now fit after correcting a clipped build suffix. The first Windows offscreen run lacked fonts. The linked captures use the Windows platform plugin. Cocoa replay at Retina ratios 2 and 3 passed after disabling native modal alerts in the test only. Production keeps native alerts.
+
+Native dialog spacing and button order vary. The migration progress dialog offers Cancel and does not show a live per-archive count. The Cocoa views show visible focus and contrasting text on the dark palette. System alert decorations and final maintainer acceptance remain open. The older evidence below describes the earlier launcher.
+
+## Earlier desktop baseline
+
 Compare the client-area images with the [approved guide](../ui/review.html).
 Each link opens the running Qt widget at the indicated scale. These captures
 exclude compositor title bars and do not establish native decoration approval.

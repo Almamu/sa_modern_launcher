@@ -6,11 +6,12 @@ struct Inspection {
     QMap<QString, QString> owned;
     QSet<QString> protectedPaths;
     QJsonObject inventory;
+    QStringList missing;
 };
-QJsonObject profile(QString tag, QString arch);
 Inspection inspect(QString root, const std::atomic_bool &stop, QJsonObject target = {},
                    QString tag = {});
-// Only an exact embedded profile authorizes replacement. A receipt is local input.
+BaseSource inspectSource(QString root, const std::atomic_bool &stop, QJsonObject pc = {},
+                         QJsonObject disc = {});
 inline bool trustedInventory(const QJsonObject &reviewed, const QJsonObject &candidate) {
     return !reviewed.isEmpty() && reviewed == candidate;
 }

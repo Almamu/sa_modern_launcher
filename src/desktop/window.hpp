@@ -12,7 +12,7 @@ class Window : public QDialog {
     QWidget *symbol;
     QLabel *title, *body, *note;
     QProgressBar *progress;
-    QPushButton *retry, *play, *quit;
+    QPushButton *retry, *play, *quit, *settings, *importButton;
     Snapshot last;
 
   public:

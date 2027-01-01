@@ -1,35 +1,34 @@
-# Game compatibility and catalog maintenance
+# Release compatibility and recovery
 
-The launcher captures the process working directory once. The following targets require native validation before release.
+## Game data
 
-| Host | Player archive suffix | Executable relative to the working folder |
-| --- | --- | --- |
-| Windows 11 x64 | windows-x64.zip or installed windows-x86.zip | gta_sa.exe |
-| Ubuntu 24.04 GNOME x86-64 or arm64 | linux-x86-64.tar.xz or linux-aarch64.tar.xz | gta_sa |
-| macOS 15 Intel or Apple Silicon | macos-universal.zip, or macos-arm64.zip on Apple Silicon | gtasa-pc.app/Contents/MacOS/gtasa-pc |
+The checked-in edition references describe PC 1.0 US and PS2 SLES-52541 1.03 assets. A supported PC data folder is required. The PS2 reference identifies compatible replacement files within that folder. Empty, missing or unreadable required assets block launch. Modified files are allowed, subject to consistent map edition evidence. The launcher never imports player assets into the runtime. It invokes the managed executable with the selected folder as working directory and passes that folder as a separate `--data` argument on Linux and macOS. Windows uses the working directory.
 
-Windows receives no arguments. Linux and macOS receive `--data` and the absolute folder as separate arguments. The child starts in that folder with `GTASA_DATA` removed from its environment. A successful launch means the OS started a process. Game initialization and gameplay require separate tests.
+## Official packages
 
-## Eligible data
+The only update source is [Almamu/sa_modern releases](https://github.com/Almamu/sa_modern/releases). The launcher compares numeric stable tags, resolves uploaded assets for the selected architecture and requires exactly one matching SHA256SUMS entry. Any published asset digest must agree. Windows and macOS use ZIP files. Linux uses tar.xz. The verified archive defines the runtime inventory for that release. A new compatible game release needs no launcher catalog change.
 
-* The PC profile contains 411 records from a retail DVD installation tree. The original script hashes agree with the upstream reference. Independently confirm the US regional identification before publishing the profile.
-* Optional PAL SLES-52541 v1.03 replacements cover 103 destinations. Verify the serial and version in SYSTEM.CNF. Use both IMG map archives and the eligible map files together. Keep the PC occlusion IPLs, TUNNELS.IPL and AUDIOZON.IPL. PLAYER.IMG, CUTSCENE.IMG and PLANTS.DAT can be selected independently. Preserve the active group and keep official ps2/ fixes separate.
-* Embedded v0.4.0 and v0.5.0 inventories record executable and file hashes, sizes, modes and required flags by architecture. Debug and source packages are excluded. Check the [release contract](../specs/001-update-and-launch/contracts/release.md) for the exact layout and limits.
-* An unknown executable cannot grant replacement rights. A matching receipt can identify a newer installed release when corroborated by the latest official archive digest and local files. When that release ceases to be latest, operators may need a refreshed embedded profile before automatic updates resume.
-* Missing required assets, changed managed files, unknown bundle contents, ambiguous destinations and unverified recovery can block progress. Preserve local changes separately before retrying. No sample mod names are blacklisted.
+A retained package contains the original archive, SHA256SUMS and a versioned manifest. Import rehashes the bytes and requires independently verified identity. Protected references live in Windows Credential Manager, macOS Keychain or Linux Secret Service through `secret-tool`. Without usable secure storage, verification can last only for the current process. Reverify on later starts if prompted.
 
-## Refresh fingerprints offline
+A missing or damaged archive can be retrieved or imported. An intact runtime can still run when protected evidence verifies it. Missing runtime files require the matching package. A replacement keeps damaged bytes separately. Back up or move conflicting local runtime edits before retrying. Failed updates block automatic play.
 
-1. Prepare clean, owner-supplied PC and PS2 trees outside version control. The PC root contains data, audio, anim, models, movies, text and the retail executable. Verify the disc revisions independently.
-2. For each stable tag, save the official Almamu/sa_modern release response as `RELEASES/vX.Y.Z/meta.json`. Put that release's SHA256SUMS and all matching player archives beside it. Preserve filenames. Do not mix tags.
-3. Build and run the offline tool into an empty output directory.
+## Distribution builds
+
+Deploy the portable build first using the [build instructions](../README.md). Use a clean staging tree. On Windows include the Qt platform plugin, compiler runtime, libarchive and dependent DLLs. On macOS deploy and sign the complete app bundle before embedding. On Linux provide compatible system Qt, platform plugins, TLS backend, libarchive, C++ runtime and libc. Private libraries resolve relative to `$ORIGIN/lib`. An absolute Nix store dependency disqualifies a portable payload.
 
 ```sh
-cmake --build build/desktop --config Release --target catalog_tool
-build/desktop/catalog_tool "$PC_ROOT" "$PS2_ROOT" "$RELEASES" "$OUTPUT"
-diff -ru resources/catalog "$OUTPUT"
+payload="$PWD/build/standalone/bin"
+# On macOS use the directory containing the app bundle instead.
+cmake -S . -B build/installed -DCMAKE_BUILD_TYPE=Release \
+  -DLAUNCHER_DISTRIBUTION=installed -DSA_PORTABLE_PAYLOAD="$payload"
+cmake --build build/installed --config Release
+cmake --install build/installed --config Release --prefix "$PWD/build/deploy"
 ```
 
-4. Repeat generation in a second clean directory and compare bytes. Review every changed destination, digest, script, library and permission. Confirm the executable and siblings against the tagged build. Copy only reviewed JSON into resources/catalog and rebuild. Run the workflow, transaction and presentation tests plus native smoke tests before publishing.
+Use `package-managed` for an approved distribution package. Supply the same payload when shipping a portable edition that supports export after switching to installed storage. Configure again whenever the clean payload changes. Installed packaging requires the payload. The digest of its generated manifest is compiled into the exporter.
 
-The reader verifies the exact player asset against one SHA256SUMS entry and any GitHub digest. It strips one expected package directory on Windows and Linux. macOS ships a top-level bundle and sibling data. The sole permitted link is the bundle's relative SDL3 alias to libSDL3.0.dylib. No game files or downloaded packages belong in the repository.
+Portable export excludes saves, mods, player game files, personal paths, preferences, protected references and credentials. Archive-only export excludes the launcher and runtime too. For offline use on another computer, bring independently obtained official checksums and verify each package before play.
+
+## Linux game prerequisites
+
+The v0.5.0 Linux game also needs SDL2, EGL, GLES 2, Vulkan, OpenAL Soft, Ogg and Vorbis runtime libraries. Its README lists FFmpeg 6 for optional movie and audio support. Check the README in the selected release when preparing another distribution. The launcher can start a process whose dynamic loader then exits because a library is absent.

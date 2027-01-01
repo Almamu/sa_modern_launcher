@@ -10,6 +10,7 @@ class Runner : public QObject {
     Publish show;
     QThread *worker = nullptr;
     std::atomic_bool stop = false;
+    std::atomic_bool launchAvailable = false;
     QTimer deadline;
     int budget;
 
@@ -21,14 +22,14 @@ class Runner : public QObject {
             auto s = session.state();
             if (s.phase != Phase::Checking)
                 return;
-            stop = true;
-            s.sequence++;
-            s.phase = Phase::Timeout;
-            if (session.accept(s))
-                show(s);
+            s.phase = Phase::LocalCheck;
+            s.lookupFailed = true;
+            show(s);
         });
     }
     ~Runner();
     void send(Command);
+    void replace(Work next) { work = std::move(next); }
+    bool busy() const { return worker && worker->isRunning(); }
 };
 } // namespace sa
