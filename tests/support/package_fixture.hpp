@@ -9,7 +9,7 @@ struct Package {
     QString name, path, digest;
     QByteArray sums;
     Package(QString dir, QString tag, QString host, Fault fault = Fault::None,
-            QByteArray program = {})
+            QByteArray program = {}, QByteArray data = "release")
         : name(sa::assetName(tag, host)), path(dir + "/" + name) {
         CHECK(QDir().mkpath(dir));
         const bool tar = name.endsWith(".tar.xz"), mac = host.startsWith("macos");
@@ -42,7 +42,7 @@ struct Package {
             program.isEmpty() ? tag.toUtf8() : program, true);
         if (mac)
             add("gtasa-pc.app/Contents/Info.plist", "<plist><dict/></plist>");
-        add("data/gta.dat", "release");
+        add("data/gta.dat", data);
         if (fault == Fault::Traversal)
             add("../escape", "bad");
         if (fault == Fault::Duplicate)

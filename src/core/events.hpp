@@ -1,4 +1,5 @@
 #pragma once
+#include "home.hpp"
 #include <cstdint>
 #include <string>
 namespace sa {
@@ -37,9 +38,29 @@ enum class Phase {
     UnsafeRepair,
     OfflineInstall,
     NoPackage,
-    Done
+    Done,
+    Ready,
+    Cancelled,
+    Closing,
+    ConfirmAssets,
+    Changed
 };
-enum class Command { Start, Retry, Play, Close, Settings, CancelSettings, Import };
+enum class Command {
+    Start,
+    Retry,
+    Play,
+    Close,
+    Settings,
+    CancelSettings,
+    Import,
+    Refresh,
+    Select,
+    RetryNotes,
+    PlayOffline,
+    RetryAttempt,
+    Cancel,
+    Continue
+};
 enum class Operation {
     Inspect,
     Recover,
@@ -60,6 +81,7 @@ struct Snapshot {
     std::string runtime, source, archives, build;
     bool lookupFailed = false;
     bool installed = false;
+    std::shared_ptr<const Home> home;
     bool retry() const {
         return phase >= Phase::Offline && phase < Phase::Done && phase != Phase::Restoring &&
                phase != Phase::LocalCheck && phase != Phase::InstallingOffline;

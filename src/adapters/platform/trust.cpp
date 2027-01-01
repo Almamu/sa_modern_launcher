@@ -11,6 +11,16 @@ namespace sa {
 static QByteArray sha(const QByteArray &bytes) {
     return QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex();
 }
+QString revisionKey(QString name, QString digest) {
+    return "archive/" + digest + "/" + name;
+}
+bool EvidenceStore::matchesInventory(QString name, QString digest, const QByteArray &proof) const {
+    if (proof.size() != 64)
+        return false;
+    const auto record = read(revisionKey(name, digest));
+    // Schema 1 stored one proof per filename. Never overwrite this legacy evidence.
+    return record.isEmpty() ? matches(name, proof) : record == proof;
+}
 QByteArray inventoryProof(QString identity, QString digest, QJsonObject files) {
     if (identity.isEmpty() || digest.size() != 64 || files.isEmpty())
         return {};
@@ -107,16 +117,26 @@ static QByteArray credential(QString id, QByteArray value = {}) {
 EvidenceStore nativeEvidence() {
     // One session is shared by the workflow and transfer dialogs. This memory
     // disappears when the process exits, including when a keyring is locked.
-    auto cache = std::make_shared<QHash<QString, QByteArray>>();
+    struct Cache {
+        QMutex mutex;
+        QHash<QString, QByteArray> entries;
+    };
+    auto cache = std::make_shared<Cache>();
     return {[cache](QString key) {
-                if (cache->contains(key))
-                    return cache->value(key);
+                {
+                    QMutexLocker lock(&cache->mutex);
+                    if (cache->entries.contains(key))
+                        return cache->entries.value(key);
+                }
                 return credential(key);
             },
             [cache](QString key, QByteArray value) {
                 if (value.isEmpty())
                     return false;
-                cache->insert(key, value);
+                {
+                    QMutexLocker lock(&cache->mutex);
+                    cache->entries.insert(key, value);
+                }
                 credential(key, value);
                 return true;
             }};

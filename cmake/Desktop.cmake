@@ -99,3 +99,6 @@ if(APPLE)
     MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}")
 endif()
+# Rasterized from banner.svg with Inkscape at 1620 px. Qt reads PNG without an SVG plugin.
+qt_add_resources(desktop banner PREFIX "/" BASE resources FILES resources/branding/banner.png)
+target_sources(adapters PRIVATE src/adapters/notes.cpp)

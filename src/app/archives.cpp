@@ -77,7 +77,7 @@ void manageArchives(QWidget *parent, const StoragePaths &paths, EvidenceStore st
     }
     QList<SavedPackage> packages;
     if (!perform(parent, QObject::tr("Checking saved releases…"),
-                 [&](const auto &) { packages = target.verified(); }))
+                 [&](const auto &stop) { packages = target.verified(&stop); }))
         return;
     QStringList names;
     for (const auto &p : packages)

@@ -17,9 +17,40 @@ int main(int argc, char **argv) {
             Snapshot s;
             auto hash = hashFile(f.source + "/data/gta.dat");
             for (auto tag : {"v8.9.0", "v8.10.0"}) {
-                fixture::Package p(f.library, tag, platform(), fixture::Fault::None, program);
+                fixture::Package p(f.library, tag, platform(), fixture::Fault::None, program, tag);
                 Release r{tag, p.name.toStdString(), "sha256:" + p.digest.toStdString()};
                 r.platform = platform().toStdString();
+                if (local.game.tag.empty()) {
+                    // A player's existing file cannot become launcher-owned through a collision.
+                    auto collision = f.runtime + "/data/gta.dat";
+                    fixture::write(collision, "foreign");
+                    try {
+                        activate(store, local, r, p.path, p.digest, s, [](Snapshot) {}, false);
+                        CHECK(false);
+                    } catch (Failure e) {
+                        CHECK(e.phase == Phase::Protected);
+                    }
+                    store.recover();
+                    CHECK(hashFile(collision) ==
+                          QCryptographicHash::hash("foreign", QCryptographicHash::Sha256).toHex());
+                    CHECK(QFile::remove(collision));
+                } else {
+                    // Cancel after files and receipt have moved, before commit.
+                    const auto prior = hashFile(store.base + "/receipt.json");
+                    std::atomic_bool stop = false;
+                    try {
+                        activate(store, local, r, p.path, p.digest, s, [&](Snapshot state) {
+                            if (state.phase == Phase::Verifying)
+                                stop = true;
+                        }, stop);
+                        CHECK(false);
+                    } catch (Failure e) {
+                        CHECK(e.phase == Phase::Interrupted);
+                    }
+                    store.recover();
+                    CHECK(hashFile(store.base + "/receipt.json") == prior);
+                    CHECK(inspect(f.runtime, false, local.inventory, q(local.game.tag)).game.playable());
+                }
                 local = activate(store, local, r, p.path, p.digest, s, [](Snapshot) {}, false);
                 CHECK(local.game.playable() && local.game.tag == tag && !store.pending());
                 CHECK(hashFile(f.source + "/data/gta.dat") == hash);

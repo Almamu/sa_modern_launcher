@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sa_modern Launcher · Home review 02</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e8edf2;color:#1b2533;font:15px system-ui,sans-serif}
+main{max-width:1860px;margin:auto;padding:28px 30px 34px}
+header,nav,.caption,.row,.foot,.status,.title,button,.choice{display:flex;align-items:center}
+header,.caption,.row,.status,.title,.choice{justify-content:space-between}
+header{gap:20px;flex-wrap:wrap}h1{font-size:25px;letter-spacing:-.7px;margin:0}header p{margin:5px 0 0;color:#506077;font-size:14px}
+nav{gap:10px;flex-wrap:wrap}select,button{font:inherit;color:inherit;background:white;border:1px solid #c9cdd2;border-radius:6px;min-height:34px;padding:6px 12px;cursor:pointer}
+select{max-width:100%}button{justify-content:center;gap:8px;font-size:14px}button:hover:enabled{filter:brightness(.95)}:focus-visible{outline:3px solid #2275ca;outline-offset:2px}
+#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,490px),1fr));gap:26px}
+section{min-width:0}section:only-child{width:min(100%,710px);margin:auto}
+.caption{margin:28px 0 10px;font-size:14px;color:#415067}.caption b{font-size:16px;color:#233249}
+article{--brand:#0067b9;background:white;border:1px solid #bac2cb;border-radius:10px;box-shadow:0 10px 24px #172f4a16,0 1px 3px #16283a12;overflow:hidden;color:#1d2126;font-family:"Segoe UI",system-ui,sans-serif}
+.title{height:45px;padding:0 14px;position:relative;font-size:13px;background:#f6f7f9}
+.win .title:after{content:"─　　 □　　 ×";font-size:15px}
+.mac .title,.linux .title{justify-content:center;font-weight:650;font-size:14px}
+.mac .title:before{content:"";position:absolute;left:15px;width:12px;height:12px;border-radius:50%;background:#ff6058;box-shadow:20px 0 #ffbc30,40px 0 #28c840}
+.linux .title:after{content:"×";position:absolute;right:13px;border-radius:50%;background:#dedfe0;font-size:17px;width:25px;text-align:center;line-height:25px}
+.linux .title button{position:absolute;left:9px}
+.linux{--brand:#1c66c4;border-radius:14px;font-family:Cantarell,system-ui,sans-serif}
+.mac{--brand:#0769d6;border-radius:13px;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+.mac .title{background:#ececed}.linux .title{background:#f5f5f6}
+.banner{display:block;width:100%;aspect-ratio:3/1}
+.row{height:55px;padding:0 22px;border-bottom:1px solid #e6e8eb;font-size:13px;color:#555e68}
+.row button,.title button{min-height:29px;font-size:13px;padding:4px 10px}
+.notes{height:228px;overflow:auto;padding:19px 23px 15px;scrollbar-color:#bfc7cf transparent}
+.eyebrow{font-size:13px;color:#636c77;line-height:1.55}.notes h2{margin:4px 0 12px;font-size:23px;letter-spacing:-.6px}
+.notes h3{margin:16px 0 6px;font-size:15px}.notes ul{margin:0;padding-left:20px}.notes li,.notes p{font-size:14px;line-height:1.55;margin:5px 0}
+.status{position:relative;min-height:86px;gap:12px;padding:11px 22px;background:#f6f8fa;border-top:1px solid #e0e2e5;font-size:13px;line-height:1.45}
+.status strong{font-size:14px;display:block;margin-bottom:2px}.status span{color:#495360}
+.warn{background:#fff5df;color:#6b4100}.error{background:#fff0ee;color:#8e261d}
+.status button{flex:none}.foot{position:relative;align-items:end;gap:20px;padding:12px 22px 20px;background:#f6f8fa}
+.field{flex:1;min-width:0;font-size:13px}.choice{width:100%;margin-top:5px;text-align:left;min-height:39px}
+.play{background:var(--brand);color:white;border-color:transparent;font-weight:600;min-width:31%;height:39px;font-size:15px}
+button:disabled{background:#e4e6ea;color:#68717c;border-color:transparent;cursor:default}
+.mac .foot,.mac .status:not(.warn,.error){background:#f2f2f4}.mac .choice,.mac .play{min-height:32px;height:32px;border-radius:7px}
+.mac button:enabled{box-shadow:0 1px 2px #12172316}.linux button{border-radius:9px;font-weight:600}.linux button:not(.play):enabled{background:#e9eaec;border-color:transparent}
+.menu{position:absolute;bottom:62px;left:21px;width:min(365px,90%);padding:5px;background:white;border:1px solid #c4c8ce;border-radius:8px;box-shadow:0 6px 24px #1e273238;z-index:2}
+.menu button{width:100%;justify-content:space-between;border:0;text-align:left;padding:9px 10px}.menu small{font-size:12px}.menu button.active,.linux .menu button.active:enabled{background:var(--brand);color:white}.linux .menu button:not(.active):enabled{background:white}
+progress{display:block;width:100%;height:10px;accent-color:var(--brand);margin-top:5px}.summary{flex:1}
+footer{padding-top:22px;font-size:13px;color:#526174;line-height:1.6}
+@media(max-width:540px){main{padding:16px 10px}.foot{gap:10px;flex-wrap:wrap;padding:12px}.field{min-width:195px}.play{flex:auto}.row,.notes,.status{padding-left:13px;padding-right:13px}.status{flex-wrap:wrap}.menu{left:10px;bottom:60px}.caption{font-size:12px}.linux .title{justify-content:flex-end;padding-right:52px}}
+article{display:flex;flex-direction:column}.foot{margin-top:auto}
+
+.copies{display:grid;gap:7px;margin-top:8px}
+.copies button{justify-content:space-between;text-align:left;flex-wrap:wrap;gap:4px;padding:8px 10px}
+.copies small{font-size:12px;font-weight:400}
+.copies button[aria-pressed=true]{border:2px solid var(--brand);padding:7px 9px;color:var(--brand)}
+.status .summary{min-width:0}
+</style>
+<main>
+<header><div><h1>Launcher home · UI 02</h1><p>Review states 24–34 on each desktop. Game versions and file identifiers are examples.</p></div>
+<nav><select id="platform" aria-label="Platform"><option value="">All platforms</option><option value="win">Windows 11</option><option value="mac">macOS</option><option value="linux">Linux · GNOME</option></select><select id="state" aria-label="Review state"></select><button id="reset">Reset</button></nav></header>
+<div id="grid"></div>
+<footer>Review controls sit outside the windows. Try the version menu, Play and Cancel. Choose any state above to see its layout. No game files are accessed. Settings and archive dialogs retain their existing designs.</footer>
+</main>
+<script>
+const states=[
+['Checking','Checking for releases…','Looking for compatible game versions.'],
+['Ready','Download required · 42 MB','Play will update v1.3.0 to v1.4.0.'],
+['Choose','Download required · 42 MB','Play will update v1.3.0 to v1.4.0.'],
+['Older version','Switch to an older version','Play will replace v1.3.0 with saved v1.2.0.','warn'],
+['First install','Download required · 42 MB','Play will install v1.4.0 and start the game.'],
+['Installed','Ready to play','v1.3.0 is installed. No download needed.'],
+['Notes loading','Download required · 42 MB','Play will update v1.3.0 to v1.4.0.'],
+['No notes','Download required · 42 MB','Play will update v1.3.0 to v1.4.0.'],
+['Notes error','Download required · 42 MB','Play will update v1.3.0 to v1.4.0.'],
+['Offline ready','Offline · Cannot check for updates','Play offline will use installed v1.3.0.','warn','Retry',2],
+['Offline blocked','Offline · v1.4.0 is unavailable','Retry the connection or import a verified archive.','warn','Retry',2],
+['Unavailable','v1.1.0 is unavailable','Choose another version for this build.','warn'],
+['Downloading','Downloading v1.4.0 · 61%','25.6 MB of 42 MB','busy','Cancel',17],
+['Verifying','Verifying v1.4.0…','Checking the downloaded archive.','busy','Cancel',17],
+['Preparing','Preparing v1.4.0…','Keep the launcher open until the update finishes.','busy'],
+['Starting','Starting v1.4.0…','The game will open in a separate window.','busy'],
+['Cancelled','Preparation cancelled','v1.3.0 is still installed. Play to try again.'],
+['Integrity failure','Verification failed for v1.4.0','File rejected. v1.3.0 is safe. Retry the download.','error','Retry',13],
+['Low space','More space needed for v1.4.0','Free another 120 MB, then retry. v1.3.0 is safe.','error','Retry',13],
+['Launch failure','v1.4.0 could not start','Files are installed. Check Settings or try again.','error','Retry',16],
+['Download failure','Download interrupted · v1.4.0','v1.3.0 is still installed. Check your connection.','error','Retry',13],
+['Game data','Game data folder unavailable','Reconnect the drive or select a folder in Settings.','warn','Settings'],
+['Modified assets','Some game files have changed','Mods may affect play. Continue with these files or review Settings.','warn','Settings'],
+['Newer installation','Your installed version is newer','Latest published is v1.3.0. Play keeps v1.4.0. Select v1.3.0 to switch.','warn'],
+['Republished release','v1.4.0 was republished','Choose which copy to play. Your saved archive will be kept.','warn'],
+['Saved copy','Using the saved copy · v1.4.0','No download needed. The republished copy is available above.','warn'],
+['Replacement','Using the replacement · v1.4.0','Play downloads and verifies 42 MB. Your saved copy stays available.','warn'],
+['Preference reset','Version reset to Latest stable','The saved choice was invalid. Play will download v1.4.0 (42 MB).','warn'],
+['Offline downgrade','Switch from v1.3.0 to v1.2.0','Offline · Cannot check for updates. Play offline uses the saved copy.','warn'],
+['Missing offline pin','v1.1.0 is unavailable offline','No verified copy. Reconnect and retry, import an archive or choose another version.','warn','Retry',12],
+['Closing safely','Finishing file changes before closing…','The game will not start. Keep the drive connected.','busy'],
+['Cached notes','Ready to play · v1.3.0','Checking for updated notes. No game download needed.'],
+['Checking archive','Checking saved v1.2.0…','Offline · Play will be available after verification.','busy'],
+['Published downgrade','Switch from v1.4.0 to v1.3.0','Play will download 40 MB and replace your newer installation.','warn']
+];
+const desktops={win:'Windows 11',mac:'macOS',linux:'Linux · GNOME'};
+const state=document.querySelector('#state'),platform=document.querySelector('#platform'),grid=document.querySelector('#grid');
+const query=new URLSearchParams(location.search);
+const num=n=>String(n).padStart(2,'0');
+state.innerHTML=states.map(([s],i)=>'<option value="'+(i+1)+'">'+num(i+1)+' · '+s+'</option>').join('');
+state.value=query.get('state')||25;platform.value=query.get('platform')||'';
+let pin=false,previous=2,playing=0;
+function reset(){pin=false;previous=2;playing=0}
+function go(n){state.value=n;render()}
+function render(){
+const n=+state.value,[label]=states[n-1];
+const [,summary,detail,kind='',action,target]=states[(n===3?previous:n)-1];
+const chosen=n===3?previous:playing||n;
+const tag=[4,29,33].includes(chosen)?'v1.2.0':[6,10,32,34].includes(chosen)?'v1.3.0':[12,30].includes(chosen)?'v1.1.0':'v1.4.0';
+const installed=[5,11].includes(n)?'Not installed':[16,20,24,25,26,27,34].includes(chosen)?'Installed v1.4.0':'Installed v1.3.0';
+const locked=kind==='busy'&&n!==33,disabled=locked||n===3||[1,11,12,18,19,20,21,22,25,30,33].includes(n);
+const pick=n===1?'Checking…':chosen===10&&!pin?'Latest stable · Offline':pin||[4,6,11,12,25,26,27,29,30,32,33,34].includes(chosen)?tag:'Latest stable · '+tag;
+const note=tag==='v1.2.0'?['12 September 2026','Improved gamepad input','Added support for more controllers.','Fixed sensitivity when steering at low speeds.']:tag==='v1.3.0'?['19 October 2026','Display improvements','Added more widescreen resolutions.','Fixed a problem saving display settings.']:['18 December 2026','Smoother driving','Improved camera movement when turning at speed.','Reduced stutter when entering a new area.'];
+let body='<div class="eyebrow">Game changelog　·　'+note[0]+([10,29,32,33].includes(chosen)?' · Cached':'')+'</div><h2>sa_modern '+tag+'</h2><h3>'+note[1]+'</h3><ul><li>'+note[2]+'</li><li>'+note[3]+'</li></ul><h3>Other fixes</h3><ul><li>Fixed a crash when returning from the pause menu.</li><li>Improved keyboard navigation in display settings.</li></ul>';
+if([1,7,8,9,11,12].includes(n))body='<div class="eyebrow">Game changelog</div><h2>'+(n===1?'Looking for releases…':'sa_modern '+tag)+'</h2><p>'+({1:'Your installed game will stay unchanged.',7:'Loading release notes…',8:'No release notes were published for this version.',9:'Could not load the release notes.',11:'No cached notes for this version.',12:'No compatible build is available for this selection.'})[n]+'</p>'+(n===9?'<button data-go="2">Retry notes</button>':n===11?'<button data-tool="Import">Import archive…</button>':'');
+if([25,26,27].includes(chosen)&&[3,25,26,27].includes(n)){
+ const n=chosen;
+ const copies=[['Saved · Installed','12 Dec · 8e72a61c'],['Replacement · 42 MB','18 Dec · b39d170f']];
+ body='<div class="eyebrow">Game changelog　·　'+(n===26?'12 December 2026 · Cached':'18 December 2026')+'</div><h2>sa_modern v1.4.0</h2><p>'+(n===26?'Improved camera movement when turning at speed.':'Updated build with a fix for startup crashes.')+'</p><div class="copies" role="group" aria-label="Choose a copy">'+copies.map(([name,info],i)=>'<button data-go="'+(26+i)+'" aria-pressed="'+(n===26+i)+'"><b>'+(n===26+i?'✓ ':'')+name+'</b><small>'+info+'</small></button>').join('')+'</div>';
+}
+if(n===30||n===3&&previous===30)body='<div class="eyebrow">Game changelog</div><h2>sa_modern v1.1.0</h2><p>No cached notes for this version.</p><button data-tool="Import">Import archive…</button>';
+const settings='<button data-tool="Settings" '+(locked?'disabled':'')+'>Settings</button>';
+grid.innerHTML=Object.entries(desktops).filter(([id])=>!platform.value||platform.value===id).map(([id,name])=>{
+const choices=[24,34].includes(previous)?[['Latest stable','Keep v1.4.0',24],['v1.4.0','Installed',24],['v1.3.0','Published',34]]:
+[25,26,27].includes(previous)?[['Latest stable','Choose copy',previous],['v1.4.0','Choose copy',previous]]:
+[10,29,30,33].includes(previous)?[['Latest stable','Offline',10],['v1.3.0','Installed',10],['v1.2.0','Saved archive',29],...(previous===30?[['v1.1.0','Unavailable',30]]:[])]:null;
+const menu=n===3?'<div class="menu">'+(choices||[['Latest stable','v1.4.0',2],['v1.4.0','Download · 42 MB',2],['v1.3.0','Installed',6],['v1.2.0','Saved archive',4]]).map(([v,d,to],i)=>'<button data-pin="'+(i!==0)+'" data-go="'+to+'" class="'+(pick.startsWith(v)?'active':'')+'"><span>'+(pick.startsWith(v)?'✓　':'　　')+v+'</span><small>'+d+'</small></button>').join('')+'</div>':'';
+return '<section><div class="caption"><b>'+name+'</b><span>'+num(n)+'　'+label+'</span></div><article class="'+id+'"><div class="title">'+(id==='linux'?settings:'')+'sa_modern Launcher</div><img class="banner" alt="sa_modern Launcher" src="../../../resources/branding/banner.svg"><div class="row"><span>'+installed+'　·　'+(id==='linux'?'Package-managed':id==='win'?'Portable':'Installed mode')+'</span>'+(id==='linux'?'':settings)+'</div><div class="notes" tabindex="0">'+body+'</div><div class="status '+kind+'"><div class="summary"><strong>'+(n>=13&&n<=16?summary.replace('v1.4.0',tag):summary)+'</strong><span>'+(n===17&&playing?'Your installed game is unchanged. Play to try again.':detail)+'</span>'+([13,14,15].includes(n)?'<progress aria-label="'+label+'" '+(n===13?'value="61" max="100"':'')+'></progress>':'')+'</div>'+(action?'<button '+(target?'data-go="'+target+'"':'data-tool="'+action+'"')+'>'+action+'</button>':'')+'</div><div class="foot"><div class="field">Game version<button class="choice" aria-expanded="'+(n===3)+'" '+(locked||n===1?'disabled':'')+'><span>'+pick+'</span><span>'+(id==='mac'?'↕':'⌄')+'</span></button>'+menu+'</div><button class="play" data-go="'+([4,6,10,23].includes(n)?14:13)+'" '+(disabled?'disabled':'')+'>'+([10,29,33].includes(chosen)&&!locked?'Play offline':n===23?'Continue':locked?'Please wait':'Play')+'</button></div></article></section>'
+}).join('');
+}
+grid.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+if(b.classList.contains('choice')){if(+state.value===3)go(previous);else{previous=playing||+state.value;go(3)}return}
+if(b.dataset.tool){document.querySelector('footer').textContent=b.dataset.tool+' opens the existing launcher dialog. This guide covers home only.';return}
+if(b.dataset.go==='26'||b.dataset.go==='27'){pin=true;playing=0}
+if(b.dataset.pin){pin=b.dataset.pin==='true';playing=0}
+if(b.classList.contains('play')){playing=playing||+state.value;go([4,6,10,24,26,29,32].includes(playing)?14:13);return}
+if(b.dataset.go){if(+b.dataset.go===2&&!b.dataset.pin)reset();go(b.dataset.go)}};
+document.onkeydown=e=>{if(e.key==='Escape'&&+state.value===3)go(previous)};
+platform.onchange=render;state.onchange=()=>{reset();render()};document.querySelector('#reset').onclick=()=>{reset();go(25)};render();
+</script></html>

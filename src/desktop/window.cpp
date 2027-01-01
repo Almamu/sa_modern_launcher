@@ -1,6 +1,9 @@
 #include "window.hpp"
 #include "presentation/view_model.hpp"
 #include <QtWidgets>
+static void initBanner() {
+    Q_INIT_RESOURCE(banner);
+}
 namespace sa {
 class StatusSymbol final : public QWidget {
     QTimer timer;
@@ -45,7 +48,7 @@ class StatusSymbol final : public QWidget {
         }
     }
 };
-Window::Window(Style style) {
+Window::Window(Style style) : platform(style) {
     setWindowTitle("sa_modern Launcher");
     auto layout = new QVBoxLayout(this);
     layout->setContentsMargins(22, 20, 22, 18);
@@ -102,6 +105,8 @@ Window::Window(Style style) {
         keys << preferencesKey;
     shortcut->setKeys(keys);
     connect(shortcut, &QShortcut::activated, this, [this] {
+        if (home && !findChild<QPushButton *>("homeSettings")->isEnabled())
+            return;
         if (send)
             send(Command::Settings);
     });
@@ -130,12 +135,354 @@ Window::Window(Style style) {
     connect(new QShortcut(QKeySequence::Quit, this), &QShortcut::activated, this, &Window::reject);
     setMinimumWidth(420);
 }
+class TitleBar final : public QLabel {
+  public:
+    using QLabel::QLabel;
+    void mousePressEvent(QMouseEvent *e) override {
+        if (e->button() == Qt::LeftButton && window()->windowHandle())
+            window()->windowHandle()->startSystemMove();
+    }
+    void mouseDoubleClickEvent(QMouseEvent *e) override {
+        if (e->button() == Qt::LeftButton)
+            window()->isMaximized() ? window()->showNormal() : window()->showMaximized();
+    }
+};
+class VersionPicker final : public QComboBox {
+    void keyPressEvent(QKeyEvent *event) override {
+        if (event->key() == Qt::Key_Down && event->modifiers() == Qt::AltModifier)
+            showPopup();
+        else
+            QComboBox::keyPressEvent(event);
+    }
+    void wheelEvent(QWheelEvent *event) override {
+        // Scrolling the changelog must never inadvertently commit a new version.
+        event->ignore();
+    }
+};
+class Window::HomePane final : public QWidget {
+    Window *owner;
+    HomeView last;
+    QLabel *banner, *installation, *headline, *detail;
+    QProgressBar *progress;
+    QTextEdit *notes;
+    QComboBox *versions;
+    QPushButton *primary, *secondary, *tool, *preferences;
+    QWidget *status;
+    QVBoxLayout *reading;
+    QList<QPushButton *> copyButtons;
+    QScrollArea *copyArea;
+    QVBoxLayout *copyLayout;
+    QPixmap artwork;
+    bool returnToPlay = false;
+    void updateChoices(const HomeView &v) {
+        if (v.versions != last.versions) {
+            const QSignalBlocker blocker(versions);
+            versions->clear();
+            int selected = -1;
+            for (const auto &row : v.versions) {
+                if (row.selected)
+                    selected = versions->count();
+                auto text = row.label;
+                if (!row.availability.isEmpty())
+                    text += "   ·   " + row.availability;
+                versions->addItem(text);
+            }
+            versions->setCurrentIndex(selected);
+        }
+        copyArea->setVisible(!v.copies.empty());
+        const int rowHeight = std::max(34, primary->fontMetrics().height() + 16);
+        copyArea->setFixedHeight(int(std::min<size_t>(2, v.copies.size())) * rowHeight);
+        while (copyButtons.size() > qsizetype(v.copies.size())) {
+            auto b = copyButtons.takeLast();
+            b->hide();
+            b->deleteLater();
+        }
+        for (size_t i = 0; i < v.copies.size(); ++i) {
+            const auto &row = v.copies[i];
+            if (i == size_t(copyButtons.size())) {
+                auto b = new QPushButton;
+                b->setObjectName(QString("copy%1").arg(i));
+                b->setCheckable(true);
+                b->setAutoDefault(false);
+                b->setFocusPolicy(Qt::StrongFocus);
+                b->setFixedHeight(rowHeight);
+                connect(b, &QPushButton::clicked, this, [this, i] {
+                    if (i >= last.copies.size())
+                        return;
+                    copyButtons[i]->setChecked(last.copies[i].selected);
+                    if (owner->choose)
+                        owner->choose(last.copies[i].choice);
+                });
+                copyButtons.append(b);
+                copyLayout->addWidget(b);
+            }
+            auto b = copyButtons[i];
+            auto text = row.label + "    " + row.availability;
+            b->setAccessibleName(text);
+            b->setText((row.selected ? "✓  " : "") + text);
+            b->setChecked(row.selected);
+            b->setEnabled(v.selectable);
+        }
+    }
+
+    void resizeEvent(QResizeEvent *) override {
+        const int heightLimit = std::min(width() / 3, std::max(64, height() - 445));
+        banner->setFixedHeight(heightLimit);
+        const auto scale = devicePixelRatioF();
+        auto scaled = artwork.scaled(qRound(width() * scale), qRound(heightLimit * scale),
+                                     Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        scaled.setDevicePixelRatio(scale);
+        banner->setPixmap(scaled);
+        layout()->activate();
+    }
+    void send(Command cmd) {
+        if (owner->send)
+            owner->send(cmd);
+    }
+
+    void updateNotes(const HomeView &v) {
+        if (last.notes == v.notes && last.date == v.date && last.game == v.game)
+            return;
+        auto bar = notes->verticalScrollBar();
+        const int offset = last.game == v.game ? bar->value() : 0;
+        notes->clear();
+        QTextCursor cursor(notes->document());
+        auto insert = [&](QString value, bool bold, int pts, int margin) {
+            QTextBlockFormat block;
+            block.setTopMargin(margin);
+            if (!cursor.atStart())
+                cursor.insertBlock(block);
+            QTextCharFormat style;
+            if (bold)
+                style.setFontWeight(QFont::Bold);
+            if (pts)
+                style.setFontPointSize(pts);
+            cursor.insertText(value, style);
+        };
+        insert(v.date, false, 10, 0);
+        insert(v.game, true, 17, 4);
+        for (auto &block : v.notes) {
+            bool heading = block.kind == NoteBlock::Heading;
+            insert(block.kind == NoteBlock::Item ? " •  " + block.text : block.text, heading, 0,
+                   heading ? 10 : 4);
+        }
+        bar->setValue(offset);
+    }
+
+  public:
+    HomePane(Window *window, Style style) : QWidget(window), owner(window) {
+        initBanner();
+        auto root = new QVBoxLayout(this);
+        root->setContentsMargins(0, 0, 0, 0);
+        root->setSpacing(0);
+        auto label = [](const char *id) {
+            auto l = new QLabel;
+            l->setObjectName(id);
+            l->setTextFormat(Qt::PlainText);
+            l->setWordWrap(true);
+            l->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+            return l;
+        };
+        auto button = [](const char *id) {
+            auto b = new QPushButton;
+            b->setObjectName(id);
+            b->setFocusPolicy(Qt::StrongFocus);
+            b->setAutoDefault(false);
+            return b;
+        };
+        preferences = button("homeSettings");
+        preferences->setText(tr("Settings"));
+        preferences->setAccessibleName(preferences->text());
+        connect(preferences, &QPushButton::clicked, this, [this] { send(Command::Settings); });
+        if (style == Style::Gnome) {
+            auto header = new QHBoxLayout;
+            header->setContentsMargins(10, 7, 10, 7);
+            header->addWidget(preferences);
+            auto caption = new TitleBar(window->windowTitle());
+            caption->setAlignment(Qt::AlignCenter);
+            caption->setStyleSheet("font-weight: bold;");
+            header->addWidget(caption, 1);
+            auto close = button("homeClose");
+            close->setText("×");
+            close->setFixedSize(26, 26);
+            close->setStyleSheet("QPushButton {background:palette(midlight); border:2px solid "
+                                 "transparent; border-radius:13px;font-size:17px;} "
+                                 "QPushButton:focus{border-color:palette(highlight);}");
+            close->setAccessibleName(tr("Close"));
+            connect(close, &QPushButton::clicked, window, &Window::reject);
+            header->addSpacing(preferences->sizeHint().width() - close->width());
+            header->addWidget(close);
+            root->addLayout(header);
+        }
+        artwork.load(":/branding/banner.png");
+        banner = new QLabel;
+        banner->setObjectName("banner");
+        banner->setFixedHeight(180);
+        banner->setPixmap(artwork);
+        banner->setStyleSheet("background: #ffd3b9;");
+        banner->setAccessibleName(window->windowTitle());
+        banner->setAlignment(Qt::AlignCenter);
+        banner->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        root->addWidget(banner);
+        auto info = new QHBoxLayout;
+        info->setContentsMargins(20, 10, 20, 10);
+        installation = label("installation");
+        info->addWidget(installation, 1);
+        if (style != Style::Gnome)
+            info->addWidget(preferences);
+        root->addLayout(info);
+        reading = new QVBoxLayout;
+        reading->setContentsMargins(20, 8, 20, 10);
+        notes = new QTextEdit;
+        notes->setObjectName("homeNotes");
+        notes->setReadOnly(true);
+        notes->setAcceptRichText(false);
+        notes->setTabChangesFocus(true);
+        notes->setAccessibleName(tr("Game changelog"));
+        notes->setMinimumHeight(60);
+        notes->setStyleSheet("QTextEdit {border:1px solid transparent;} QTextEdit:focus "
+                             "{border-color:palette(highlight);}");
+        reading->addWidget(notes, 1);
+        tool = button("notesAction");
+        reading->addWidget(tool, 0, Qt::AlignLeft);
+        copyArea = new QScrollArea;
+        copyArea->setFrameShape(QFrame::NoFrame);
+        copyArea->setWidgetResizable(true);
+        copyArea->setFocusPolicy(Qt::NoFocus);
+        copyArea->setAccessibleName(tr("Choose a copy"));
+        auto content = new QWidget;
+        copyLayout = new QVBoxLayout(content);
+        copyLayout->setSpacing(0);
+        copyLayout->setContentsMargins(0, 0, 0, 0);
+        copyArea->setWidget(content);
+        reading->addWidget(copyArea);
+        root->addLayout(reading, 1);
+        status = new QWidget;
+        auto line = new QHBoxLayout(status);
+        line->setContentsMargins(20, 10, 20, 10);
+        auto summary = new QVBoxLayout;
+        summary->setSpacing(3);
+        headline = label("homeHeadline");
+        headline->setStyleSheet("font-weight: bold;");
+        detail = label("homeDetail");
+        summary->addWidget(headline);
+        summary->addWidget(detail);
+        progress = new QProgressBar;
+        progress->setObjectName("homeProgress");
+        progress->setTextVisible(false);
+        progress->setFixedHeight(8);
+        summary->addWidget(progress);
+        line->addLayout(summary, 1);
+        secondary = button("homeSecondary");
+        line->addWidget(secondary);
+        status->setMinimumHeight(86);
+        root->addWidget(status);
+        auto foot = new QHBoxLayout;
+        foot->setContentsMargins(20, 8, 20, 18);
+        foot->setSpacing(16);
+        auto field = new QVBoxLayout;
+        versions = new VersionPicker;
+        versions->setObjectName("versions");
+        versions->setFocusPolicy(Qt::StrongFocus);
+        connect(versions, &QComboBox::activated, this, [this](int index) {
+            if (index < 0 || size_t(index) >= last.versions.size() || !last.selectable)
+                return;
+            auto id = last.versions[index].choice;
+            // Keep the committed row displayed until persistence has succeeded.
+            for (size_t n = 0; n < last.versions.size(); ++n)
+                if (last.versions[n].selected)
+                    versions->setCurrentIndex(int(n));
+            if (owner->choose)
+                owner->choose(id);
+        });
+        versions->setAccessibleName(tr("Game version"));
+        versions->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        versions->setMinimumHeight(36);
+        auto versionLabel = new QLabel(tr("Game version"));
+        versionLabel->setBuddy(versions);
+        field->addWidget(versionLabel);
+        field->addWidget(versions);
+        foot->addLayout(field, 2);
+        primary = button("homePlay");
+        primary->setDefault(true);
+        primary->setMinimumHeight(36);
+        primary->setStyleSheet(
+            "QPushButton {background:#1260ba; color:white; font-weight:bold; border:2px solid "
+            "transparent; border-radius:6px; padding:4px 12px;} "
+            "QPushButton:focus{border-color:#062345;} QPushButton:pressed{background:#104984;} "
+            "QPushButton:disabled{background:#dce1e8; color:#525c69;}");
+        foot->addWidget(primary, 1, Qt::AlignBottom);
+        root->addLayout(foot);
+        connect(primary, &QPushButton::clicked, this, [this] {
+            returnToPlay = true;
+            send(last.primary.command);
+        });
+        connect(secondary, &QPushButton::clicked, this, [this] { send(last.secondary.command); });
+        connect(tool, &QPushButton::clicked, this, [this] { send(last.notesAction.command); });
+    }
+
+    void updateView(const Snapshot &s) {
+        auto v = presentHome(s);
+        auto apply = [](QPushButton *b, const HomeAction &a) {
+            b->setText(a.text);
+            b->setAccessibleName(a.text);
+            b->setEnabled(a.enabled);
+            b->setVisible(!a.text.isEmpty());
+        };
+        installation->setText(v.installation);
+        preferences->setEnabled(v.settings);
+        versions->setEnabled(v.selectable);
+        versions->setPlaceholderText(v.version);
+        updateChoices(v);
+        updateNotes(v);
+        headline->setText(v.headline);
+        detail->setText(v.detail);
+        status->setStyleSheet(v.severity == HomeView::Warning ? "background:#fff5df;color:#603b00;"
+                              : v.severity == HomeView::Error ? "background:#fff0ee;color:#8e261d;"
+                                                              : "");
+        progress->setVisible(v.percent.has_value());
+        if (v.percent) {
+            progress->setAccessibleName(v.headline);
+            progress->setRange(0, *v.percent < 0 ? 0 : 100);
+            if (*v.percent >= 0)
+                progress->setValue(*v.percent);
+        }
+        apply(primary, v.primary);
+        apply(secondary, v.secondary);
+        apply(tool, v.notesAction);
+        if (returnToPlay && !v.settings && v.secondary.command == Command::Cancel && last.settings)
+            secondary->setFocus();
+        if (returnToPlay && v.settings && (v.primary.enabled || !v.secondary.text.isEmpty())) {
+            (v.primary.enabled ? primary : secondary)->setFocus();
+            returnToPlay = false;
+        }
+        last = std::move(v);
+    }
+};
 void Window::reject() {
     if (send)
         send(Command::Close);
-    QDialog::reject();
+    if (!home)
+        QDialog::reject();
 }
 void Window::render(const Snapshot &s) {
+    if (s.home) {
+        if (!home) {
+            for (auto child : findChildren<QWidget *>(Qt::FindDirectChildrenOnly))
+                child->hide();
+            retry->setDefault(false);
+            auto box = static_cast<QVBoxLayout *>(layout());
+            while (auto item = box->takeAt(0))
+                delete item;
+            box->setContentsMargins(0, 0, 0, 0);
+            configureHome(*this, platform);
+            home = new HomePane(this, platform);
+            box->addWidget(home);
+            resize(QSize(650, 735).boundedTo(screen()->availableGeometry().size() - QSize(36, 60)));
+        }
+        home->updateView(s);
+        return;
+    }
     const auto transfer = [](Phase phase) {
         return phase == Phase::Download || phase == Phase::Streaming;
     };

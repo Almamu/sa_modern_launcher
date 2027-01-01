@@ -4,7 +4,17 @@ bool Session::command(Command c) {
     if (closing || launched)
         return false;
     if (c == Command::Close) {
+        authorized = false;
         closing = true;
+        return true;
+    }
+    if (authorized) {
+        if (c != Command::Cancel)
+            return false;
+        authorized = false;
+        ++current.attempt;
+        current.sequence = 0;
+        current.phase = Phase::Checking;
         return true;
     }
     if (c == Command::Settings) {
@@ -16,30 +26,75 @@ bool Session::command(Command c) {
     }
     if (editing != (c == Command::CancelSettings))
         return false;
-    if (editing) {
+    const auto &h = current.home;
+    switch (c) {
+    case Command::CancelSettings:
         editing = false;
-        current.phase = Phase::Idle;
-        c = Command::Start;
-    }
-    if (c == Command::Start   ? current.phase != Phase::Idle
-        : c == Command::Retry ? !current.retry()
-                              : !current.play())
+        break;
+    case Command::Start:
+        if (current.phase != Phase::Idle)
+            return false;
+        break;
+    case Command::Retry:
+        if (!current.retry())
+            return false;
+        break;
+    case Command::Refresh:
+        break;
+    case Command::RetryNotes:
+    case Command::Select:
+        if (!h || !h->inventory)
+            return false;
+        break;
+    case Command::Play:
+    case Command::PlayOffline:
+    case Command::RetryAttempt:
+    case Command::Continue:
+        if (!h || !h->playable())
+            return false;
+        if (c == Command::RetryAttempt) {
+            if (!h->retryAttempt || !current.retry())
+                return false;
+        } else if (c == Command::Continue) {
+            if (current.phase != Phase::ConfirmAssets)
+                return false;
+        } else if ((current.phase != Phase::Ready && current.phase != Phase::Cancelled) ||
+                   h->offline != (c == Command::PlayOffline))
+            return false;
+        authorized = true;
+        break;
+    default:
         return false;
-    auto next = current.attempt + 1;
-    current = {};
-    current.attempt = next;
+    }
+    ++current.attempt;
+    current.sequence = 0;
     current.phase = Phase::Checking;
+    if (c == Command::Start || c == Command::CancelSettings || c == Command::Refresh ||
+        c == Command::Retry)
+        current.home.reset();
     return true;
 }
 bool Session::accept(Snapshot s) {
     if (closing || launched || editing || current.retry() || s.attempt != current.attempt ||
         s.sequence <= current.sequence)
         return false;
+    if (!authorized &&
+        (s.phase == Phase::Starting || s.phase == Phase::Done || s.phase == Phase::Installing ||
+         s.phase == Phase::Download || s.phase == Phase::Streaming || s.phase == Phase::Verifying))
+        return false;
+    if (s.home && current.home &&
+        (s.home->context < current.home->context || s.home->catalog < current.home->catalog ||
+         s.home->selection < current.home->selection))
+        return false;
+    if (s.retry() || s.phase == Phase::Ready || s.phase == Phase::ConfirmAssets ||
+        s.phase == Phase::Changed || s.phase == Phase::Cancelled)
+        authorized = false;
     current = std::move(s);
     return true;
 }
 bool Session::consumeLaunch(uint64_t id) {
-    if (id != current.attempt || closing || launched || editing || current.phase != Phase::Starting)
+    if (!authorized || id != current.attempt || closing || launched || editing ||
+        current.phase != Phase::Starting)
         return false;
     return launched = true;
 }

@@ -16,6 +16,8 @@ struct Preferences {
     std::string source, portableGame = "Game", build;
     enum class Options { Default, Windowed } options = Options::Default;
     unsigned revision = 0;
+    std::string gameVersion; // Empty selects Latest stable.
+    bool versionReset = false, versionSaveFailed = false; // Transient notices.
 };
 } // namespace sa
 namespace sa {

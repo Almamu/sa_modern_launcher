@@ -6,6 +6,7 @@ class QLineEdit;
 class QComboBox;
 namespace sa {
 class Settings : public QDialog {
+    std::string gameVersion;
     QLineEdit *source, *subdir = nullptr;
     QComboBox *build, *options;
 

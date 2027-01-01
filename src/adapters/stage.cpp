@@ -11,17 +11,18 @@ Inspection activate(Store &store, const Inspection &old, const Release &r, QStri
         throw Failure{Phase::Integrity};
     if (!store.pending())
         store.prepare();
-    s.operation = old.game.tag == r.tag  ? Operation::Repair
-                  : old.game.tag.empty() ? Operation::Install
-                                         : Operation::Update;
+    auto arch = q(r.platform.empty() ? old.game.platform : r.platform);
+    if (arch.isEmpty())
+        arch = platform();
+    const bool sameRevision = old.game.tag == r.tag && q(old.game.platform) == arch &&
+                              readJson(store.base + "/receipt.json")["archive"] == hash;
+    s.operation = old.game.tag.empty() ? Operation::Install
+                                      : sameRevision ? Operation::Repair : Operation::Update;
     auto phase = [&](Phase p) {
         s.phase = p;
         publish(s);
     };
     phase(Phase::Installing);
-    auto arch = q(r.platform.empty() ? old.game.platform : r.platform);
-    if (arch.isEmpty())
-        arch = platform();
     if (q(r.asset) != assetName(q(r.tag), arch))
         throw Failure{Phase::Integrity};
     auto files = unpack(path, q(r.asset), {}, &stop, {}, hash);
@@ -61,8 +62,10 @@ Inspection activate(Store &store, const Inspection &old, const Release &r, QStri
         if (!old.owned.contains(rel) || old.owned.value(rel) != digestAt(store.root, rel))
             throw Failure{Phase::Protected, rel.toStdString()};
     }
-    plan[bundle] = {fingerprint(store.root + "/" + bundle),
-                    fingerprint(store.stage + "/" + bundle)};
+    const auto previousBundle = fingerprint(store.root + "/" + bundle);
+    const auto nextBundle = fingerprint(store.stage + "/" + bundle);
+    if (previousBundle != nextBundle)
+        plan[bundle] = {previousBundle, nextBundle};
 #endif
     for (auto i = old.owned.cbegin(); i != old.owned.cend(); ++i) {
         if (files.contains(i.key()) || i.key().startsWith("gtasa-pc.app/"))
@@ -81,12 +84,16 @@ Inspection activate(Store &store, const Inspection &old, const Release &r, QStri
                                            {"platform", arch},
                                            {"archive", hash},
                                            {"files", files}});
+    // Recovery needs the receipt as proof for every newly created path, even if a
+    // same-version repair leaves the receipt unchanged.
     plan[receipt] = {fingerprint(store.root + "/" + receipt),
                      fingerprint(store.stage + "/" + receipt)};
     store.begin(plan);
     for (auto i = plan.begin(); i != plan.end(); ++i) {
         if (stop)
             throw Failure{Phase::Interrupted};
+        if (i->before == i->after)
+            continue;
         if (!i->before.isEmpty())
             store.move(i.key(), true);
         if (!i->after.isEmpty())
@@ -99,6 +106,9 @@ Inspection activate(Store &store, const Inspection &old, const Release &r, QStri
     auto result = inspect(store.root, stop, files, q(r.tag));
     if (!result.game.playable() || result.game.tag != r.tag)
         throw Failure{Phase::Integrity};
+    result.game.platform = arch.toStdString();
+    if (stop)
+        throw Failure{Phase::Interrupted};
     store.commit();
     return result;
 }

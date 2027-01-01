@@ -17,6 +17,7 @@ int main(int argc, char **argv) {
     for (auto mode : {StorageMode::Portable, StorageMode::Installed}) {
         Preferences p;
         p.source = "saved";
+        p.gameVersion = "v1.2.3";
         Settings dialog(p, mode, {"native"}, []() { return QString{}; });
         dialog.show();
         app.processEvents();
@@ -24,9 +25,11 @@ int main(int argc, char **argv) {
               (mode == StorageMode::Installed ? 1 : 2));
         dialog.findChild<QPushButton *>("browseSource")->click();
         CHECK(dialog.draft().source == "saved");
+        CHECK(dialog.draft().gameVersion == p.gameVersion);
         auto buttons = dialog.findChild<QDialogButtonBox *>();
         buttons->button(QDialogButtonBox::Reset)->click();
         CHECK(dialog.draft().source.empty());
+        CHECK(dialog.draft().gameVersion == p.gameVersion);
         CHECK(dialog.draft().portableGame == "Game");
         dialog.reject();
         CHECK(p.source == "saved");
