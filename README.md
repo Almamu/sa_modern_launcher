@@ -1,8 +1,8 @@
-# sa_modern launcher
+# ![sa_modern launcher](resources/branding/banner.svg)
 
 The launcher checks the latest stable [sa_modern GitHub release](https://github.com/Almamu/sa_modern/releases), verifies the platform archive against its SHA256SUMS file, installs or updates a separate runtime and starts the game. Bring your own PC game data. A prior sa_modern installation is optional.
 
-## First launch
+## <img src="resources/branding/launcher.svg" width="28" height="28" alt=""> First launch
 
 Start the launcher from a writable location. It looks for a saved folder, nearby installations and common host locations. Select a folder when asked. Settings lets you change the game data folder, compatible build and supported launch options. The launcher checks required assets in place. It leaves mods, saves and manual installations where they are. The game decides how to resolve overlapping files.
 
