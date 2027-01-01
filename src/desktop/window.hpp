@@ -8,7 +8,11 @@ class QPushButton;
 namespace sa {
 enum class Style { Windows, Gnome, Mac };
 Style host();
+void configureHome(QDialog &window, Style style);
 class Window : public QDialog {
+    class HomePane;
+    HomePane *home = nullptr;
+    Style platform;
     QWidget *symbol;
     QLabel *title, *body, *note;
     QProgressBar *progress;
@@ -17,6 +21,7 @@ class Window : public QDialog {
 
   public:
     std::function<void(Command)> send;
+    std::function<void(Choice)> choose;
     Window(Style style = host());
     void render(const Snapshot &);
     void reject() override;

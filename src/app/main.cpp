@@ -13,6 +13,8 @@ int main(int argc, char **argv) {
     QCoreApplication::setApplicationVersion(QStringLiteral(SA_LAUNCHER_VERSION));
     // Deployment smoke test. Load the real platform plugin without touching user state.
     if (app.arguments().value(1) == "--check-distribution") {
+        if (QImage(":/branding/banner.png").isNull())
+            return 3;
         const auto defaults = nativeStorage();
         const auto expected = app.arguments().value(2);
         if (expected == "portable")
@@ -36,12 +38,12 @@ int main(int argc, char **argv) {
             nullptr, QObject::tr("Launcher settings"),
             QObject::tr("Check the saved settings and select your game folder again."));
     }
-    auto matches = candidates(paths.home, q(prefs.source));
     auto select = [&] {
+        auto matches = candidates(paths.home);
         QString choice;
-        if (prefs.source.empty() && matches.size() == 1)
+        if (matches.size() == 1)
             choice = matches.front();
-        else if (prefs.source.empty() && matches.size() > 1) {
+        else if (matches.size() > 1) {
             auto choices = matches;
             choices << QObject::tr("Browse…");
             bool ok = false;
@@ -52,13 +54,6 @@ int main(int argc, char **argv) {
                 return false;
             if (choice == choices.last())
                 choice.clear();
-        } else if (!prefs.source.empty() && matches.contains(q(prefs.source)))
-            return true;
-        if (choice.isEmpty() && !prefs.source.empty()) {
-            QMessageBox message;
-            configureNotice(message, Notice::MissingSource, q(prefs.source));
-            if (message.exec() != QMessageBox::Ok)
-                return false;
         }
         if (choice.isEmpty())
             choice = QFileDialog::getExistingDirectory(
@@ -81,13 +76,15 @@ int main(int argc, char **argv) {
         }
         return true;
     };
-    if (!select())
+    if (prefs.source.empty() && !select())
         return 0;
     auto evidence = nativeEvidence();
     auto makeWork = [&] {
         return workflow(q(prefs.source), configuredPaths(paths, prefs), evidence, prefs);
     };
     Runner runner(makeWork(), [&](Snapshot s) {
+        if (s.home && s.home->inventory && !s.home->pending)
+            prefs.gameVersion = s.home->choice.tag;
         if (s.phase == Phase::Done)
             app.quit();
         else
@@ -100,6 +97,12 @@ int main(int argc, char **argv) {
         if (runner.busy()) {
             QTimer::singleShot(40, &window, edit);
             return;
+        }
+        // A selection may have committed just before Settings cancelled its view event.
+        try {
+            prefs.gameVersion = loadPreferences(paths).gameVersion;
+        } catch (Failure) {
+            // Keep the last in-memory choice when the settings file is inaccessible.
         }
         const auto current = configuredPaths(paths, prefs);
         Settings dialog(prefs, paths.mode, compatibleBuilds(), {}, &window, paths.home);
@@ -176,21 +179,29 @@ int main(int argc, char **argv) {
         editing = false;
         runner.send(Command::CancelSettings);
     };
+    QTimer closing;
+    QObject::connect(&closing, &QTimer::timeout, &app, [&] {
+        if (!runner.busy())
+            app.quit();
+    });
+    window.choose = [&](Choice choice) { runner.send(Command::Select, choice); };
     window.send = [&](Command c) {
         if (c == Command::Settings || c == Command::Import) {
-            if (editing)
+            if (editing || !runner.send(Command::Settings))
                 return;
             editing = true;
             importing = c == Command::Import;
-            runner.send(Command::Settings);
             QTimer::singleShot(0, &window, edit);
             return;
         }
         runner.send(c);
         if (c == Command::Close)
-            app.quit();
+            closing.start(25);
     };
     Snapshot initial;
+    auto home = std::make_shared<Home>();
+    home->managedUpdates = paths.managedUpdates;
+    initial.home = home;
     initial.phase = Phase::Checking;
     initial.runtime = paths.runtime.toStdString();
     initial.installed = paths.mode == StorageMode::Installed;

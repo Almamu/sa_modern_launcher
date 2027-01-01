@@ -8,4 +8,14 @@ void receive(quint64, QString, QString, Snapshot &, Publish, std::function<void(
 bool allowedUrl(const QUrl &);
 void fetch(QUrl url, const std::atomic_bool &stop, QDeadlineTimer deadline, Sink sink);
 QByteArray request(QString url, const std::atomic_bool &stop, QDeadlineTimer deadline);
+struct MetadataResponse {
+    QByteArray body, link;
+};
+using MetadataGet =
+    std::function<MetadataResponse(QString, const std::atomic_bool &, QDeadlineTimer)>;
+std::vector<Candidate> listReleases(const QStringList &builds, const std::atomic_bool &stop,
+                                    MetadataGet get = {});
+Candidate exactRelease(QString tag, QString build, const std::atomic_bool &stop,
+                       MetadataGet get = {});
+Notes releaseNotes(const Release &, const std::atomic_bool &stop, MetadataGet get = {});
 } // namespace sa

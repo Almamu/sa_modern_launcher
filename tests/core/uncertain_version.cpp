@@ -26,5 +26,9 @@ int main() {
     CHECK(!f.session.command(Command::Play));
     CHECK(f.session.command(Command::Retry));
     CHECK(f.publish(Phase::Unknown));
-    CHECK(f.session.command(Command::Play));
+    CHECK(!f.session.command(Command::Play));
+    CHECK(f.session.command(Command::Retry));
+    f.ready(true);
+    CHECK(!f.session.command(Command::Play));
+    CHECK(f.session.command(Command::PlayOffline));
 }

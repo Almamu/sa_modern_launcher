@@ -168,7 +168,7 @@ Inspection inspect(QString root, const std::atomic_bool &stop, QJsonObject targe
         target = receipt["files"].toObject();
         auto id = assetName(tag, arch);
         if (!version(tag.toStdString()) ||
-            !nativeEvidence().matches(id, inventoryProof(id, digest, target)))
+            !nativeEvidence().matchesInventory(id, digest, inventoryProof(id, digest, target)))
             return fail("receipt", Phase::Integrity);
         g.platform = arch.toStdString();
     }

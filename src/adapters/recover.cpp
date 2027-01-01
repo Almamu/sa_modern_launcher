@@ -1,5 +1,11 @@
 #include "update.hpp"
 namespace sa {
+static QString bundleFingerprint(const QMap<QString, QString> &entries) {
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    for (auto i = entries.begin(); i != entries.end(); ++i)
+        hash.addData(i.key().toUtf8() + ":" + i.value().toUtf8() + "\n");
+    return hash.result().toHex();
+}
 QString fingerprint(QString file) {
     QFileInfo info(file);
     if (info.isSymLink())
@@ -26,10 +32,7 @@ QString fingerprint(QString file) {
             throw Failure{Phase::Unsafe};
         entries[rel] = h;
     }
-    QCryptographicHash hash(QCryptographicHash::Sha256);
-    for (auto i = entries.begin(); i != entries.end(); ++i)
-        hash.addData(i.key().toUtf8() + ":" + i.value().toUtf8() + "\n");
-    return hash.result().toHex();
+    return bundleFingerprint(entries);
 }
 void Store::recover() {
     if (!pending())
@@ -58,6 +61,22 @@ void Store::recover() {
         if (expected.isEmpty() || fingerprint(path) != expected)
             throw Failure{Phase::RecoveryFailed};
         inventory = readJson(path)["files"].toObject();
+        // The journal swaps the entire app directory. The receipt inventories its
+        // individual files, so prove a newly installed bundle using those same hashes.
+        if (files.contains("gtasa-pc.app")) {
+            QMap<QString, QString> bundle;
+            for (auto it = inventory.constBegin(); it != inventory.constEnd(); ++it) {
+                if (!it.key().startsWith("gtasa-pc.app/"))
+                    continue;
+                auto digest = it.value().toObject()["digest"].toString();
+                if (!safeName(it.key()) || digest.size() != 64)
+                    throw Failure{Phase::RecoveryFailed};
+                bundle.insert(it.key(), digest);
+            }
+            if (!bundle.contains("gtasa-pc.app/Contents/MacOS/gtasa-pc"))
+                throw Failure{Phase::RecoveryFailed};
+            inventory["gtasa-pc.app"] = QJsonObject{{"digest", bundleFingerprint(bundle)}};
+        }
     }
     for (auto path : files.keys()) {
         auto item = files.value(path).toObject();

@@ -26,7 +26,7 @@ int main(int argc, char **argv) {
     Snapshot last;
     auto capture = [&](Snapshot s) { last = s; };
     work({Command::Start, 1}, capture, false);
-    CHECK(last.phase == Phase::NoPackage);
+    CHECK(last.phase == Phase::Ready && last.home->offline && !last.home->playable());
     Library library(paths.archives, trust);
     for (auto tag : {"v8.9.0", "v8.10.0"}) {
         fixture::Package p(f.root + "/download", tag, platform(), fixture::Fault::None, bytes);
@@ -41,17 +41,27 @@ int main(int argc, char **argv) {
                            "sha256:" + other.digest.toStdString()};
     foreignRelease.platform = foreign.toStdString();
     library.retain(foreignRelease, other.path, other.sums, other.digest);
-    work({Command::Retry, 2}, capture, false);
-    CHECK(last.phase == Phase::OfflineInstall);
+    auto approve = [&](Work &execute, bool allow) {
+        auto claim = [allow] { return allow; };
+        execute({Command::PlayOffline, 30, claim, {}, last.home}, capture, false);
+        CHECK(last.phase == Phase::ConfirmAssets);
+        execute({Command::Continue, 31, claim, {}, last.home}, capture, false);
+    };
+    work({Command::Refresh, 2}, capture, false);
+    CHECK(last.phase == Phase::Ready && last.home->offline);
+    CHECK(last.target == "v8.10.0" && last.local.empty());
+    CHECK(!QFileInfo::exists(paths.runtime + "/" + executable()));
+    approve(work, false);
     CHECK(last.local == "v8.10.0");
     CHECK(!QFileInfo::exists(f.source + "/handoff.txt"));
     CHECK(QFile::remove(paths.runtime + "/" + executable()));
-    work({Command::Retry, 3}, capture, false);
-    CHECK(last.phase == Phase::Offline);
-    CHECK(QFileInfo::exists(paths.runtime + "/" + executable()));
+    work({Command::Refresh, 3}, capture, false);
+    CHECK(last.phase == Phase::Ready && last.home->offline && last.home->playable());
+    CHECK(!QFileInfo::exists(paths.runtime + "/" + executable()));
     CHECK(!QFileInfo::exists(f.source + "/handoff.txt"));
-    work({Command::Play, 4}, capture, false);
+    approve(work, true);
     CHECK(last.phase == Phase::Done);
+    CHECK(QFileInfo::exists(paths.runtime + "/" + executable()));
     QFile result(f.source + "/handoff.txt");
     for (int i = 0; i < 200 && !result.size(); ++i)
         QThread::msleep(10);
@@ -116,9 +126,9 @@ int main(int argc, char **argv) {
     CHECK(result.remove());
     auto second = workflow(f.source, exported, trust);
     second({Command::Start, 5}, capture, false);
-    CHECK(last.phase == Phase::Offline);
+    CHECK(last.phase == Phase::Ready && last.home->offline);
     CHECK(!QFileInfo::exists(result.fileName()));
-    second({Command::Play, 6}, capture, false);
+    approve(second, true);
     CHECK(last.phase == Phase::Done);
     for (int i = 0; i < 200 && !result.size(); ++i)
         QThread::msleep(10);

@@ -38,7 +38,44 @@ static void package(QString platform, QString leaf, bool valid) {
         CHECK(error.phase == Phase::Unsafe);
     }
 }
+static void recoverBundle(bool badInventory) {
+    QTemporaryDir d;
+    auto root = QFileInfo(d.path()).canonicalFilePath();
+    Store store(root);
+    store.prepare();
+    const QString bundle = "gtasa-pc.app", receipt = ".sa_modern_launcher/receipt.json";
+    QJsonObject inventory;
+    for (auto relative : {"Contents/MacOS/gtasa-pc", "Contents/Info.plist"}) {
+        const auto key = bundle + "/" + relative;
+        const auto path = store.stage + "/" + key;
+        CHECK(QDir().mkpath(QFileInfo(path).absolutePath()));
+        QFile file(path);
+        CHECK(file.open(QFile::WriteOnly));
+        CHECK(file.write("fixture") == 7);
+        file.close();
+        inventory[key] = QJsonObject{{"digest", fingerprint(path)}};
+    }
+    if (badInventory)
+        inventory.remove(bundle + "/Contents/Info.plist");
+    CHECK(QDir().mkpath(store.stage + "/.sa_modern_launcher"));
+    saveJson(store.stage + "/" + receipt, {{"files", inventory}});
+    const auto hash = fingerprint(store.stage + "/" + bundle);
+    store.begin({{receipt, {{}, fingerprint(store.stage + "/" + receipt)}},
+                 {bundle, {{}, hash}}});
+    store.move(receipt, false);
+    store.move(bundle, false);
+    try {
+        store.recover();
+        CHECK(!badInventory && !store.pending());
+        CHECK(!QFileInfo::exists(root + "/" + bundle));
+    } catch (Failure e) {
+        CHECK(badInventory && e.phase == Phase::RecoveryFailed);
+        CHECK(fingerprint(root + "/" + bundle) == hash);
+    }
+}
 int main() {
+    recoverBundle(false);
+    recoverBundle(true);
     package("windows-x64", "gta_sa.exe", true);
     package("linux-x86-64", "gta_sa", true);
     package("macos-universal", "gtasa-pc.app/Contents/MacOS/gtasa-pc", true);

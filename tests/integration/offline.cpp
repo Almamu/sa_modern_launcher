@@ -91,22 +91,35 @@ int main(int argc, char **argv) {
         ++handoffs;
         return false;
     };
-    run({Command::Start, 1, refuse}, capture, false);
-    CHECK(transfer && state.phase == Phase::Starting && handoffs == 1);
+    auto prepare = [&](int id) {
+        run({Command::Refresh, quint64(id)}, capture, false);
+        CHECK(state.phase == Phase::Ready && state.home->playable() && !transfer);
+        run({state.home->offline ? Command::PlayOffline : Command::Play,
+             quint64(id + 1),
+             refuse,
+             {},
+             state.home},
+            capture, false);
+        if (state.phase == Phase::ConfirmAssets)
+            run({Command::Continue, quint64(id + 2), refuse, {}, state.home}, capture, false);
+        CHECK(state.phase == Phase::Interrupted);
+    };
+    prepare(1);
+    CHECK(transfer && handoffs == 1);
     auto current = library.find(latest);
     CHECK(!current.path.isEmpty() && library.verified().size() == 2);
     transfer = false;
-    run({Command::Start, 2, refuse}, capture, false);
-    CHECK(!transfer && state.phase == Phase::Starting && handoffs == 2);
+    prepare(4);
+    CHECK(!transfer && handoffs == 2);
     QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::HttpProxy, "127.0.0.1", 1));
     const auto exe = paths.runtime + "/" + executable();
     CHECK(QFile::remove(exe));
-    run({Command::Start, 3, refuse}, capture, false);
-    CHECK(state.phase == Phase::Offline && QFileInfo::exists(exe) && handoffs == 2);
+    prepare(7);
+    CHECK(state.home->offline && QFileInfo::exists(exe) && handoffs == 3);
     CHECK(QFile::remove(exe));
     CHECK(QFile::resize(current.path, 8));
-    run({Command::Start, 4, refuse}, capture, false);
-    CHECK(state.phase == Phase::UnsafeRepair && handoffs == 2 && !transfer);
+    run({Command::Refresh, 10}, capture, false);
+    CHECK(!state.home->playable() && handoffs == 3 && !transfer);
     CHECK(hashFile(p.path) == p.digest);
     fprintf(
         stderr,

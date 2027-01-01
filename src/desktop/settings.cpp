@@ -3,7 +3,7 @@
 namespace sa {
 Settings::Settings(Preferences p, StorageMode mode, QStringList builds,
                    std::function<QString()> picker, QWidget *parent, QString home)
-    : QDialog(parent) {
+    : QDialog(parent), gameVersion(p.gameVersion) {
     auto portable = mode == StorageMode::Portable;
     setWindowTitle(tr("Launcher settings"));
     auto form = new QFormLayout(this);
@@ -95,6 +95,7 @@ Settings::Settings(Preferences p, StorageMode mode, QStringList builds,
 }
 Preferences Settings::draft() const {
     Preferences p;
+    p.gameVersion = gameVersion;
     p.source = QDir::fromNativeSeparators(source->text()).toStdString();
     if (subdir)
         p.portableGame = subdir->text().toStdString();
