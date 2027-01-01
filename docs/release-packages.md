@@ -1,6 +1,6 @@
 # Launcher release packages
 
-The **Package launcher** workflow runs on packaging pull requests and manual dispatches. These builds use the project version from `CMakeLists.txt` and only upload Actions artifacts. Use a fresh checkout for each build. The scripts install dependencies and test packages on disposable runners.
+The **Package launcher** workflow runs on packaging pull requests and manual dispatches. These builds only upload Actions artifacts. Both CMake and the packaging jobs derive the version from the exact stable Git tag. Untagged development builds use `0.0.0`. Use a fresh checkout for each build. The scripts install dependencies and test packages on disposable runners.
 
 | Target | Installer or bundle | Portable |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ The AppImage uses installed storage because its mount is read-only. The Linux bu
 
 ## Prepare a stable release
 
-1. Merge the reviewed release PR from `develop` into `main`. Check the CMake project version and tag the resulting commit with a stable version such as `v1.2.3` and push the tag. The workflow rejects malformed versions and commits outside the first-parent history of `main`.
+1. Merge the reviewed release PR from `develop` into `main`. Tag the resulting commit with a stable version such as `v1.2.3` and push the tag. The workflow rejects malformed versions and commits outside the first-parent history of `main`.
 2. Wait for validation and all four packaging jobs. The workflow checks the nine filenames, generates `SHA256SUMS`, and uploads the complete set as the `release` artifact. Only a tag push can create a draft GitHub Release. Existing releases are never overwritten.
 3. Download the draft assets and run `sha256sum -c SHA256SUMS` from the download directory. Mark the AppImage executable after download. Test installation, startup, portable export and game launch with existing data on clean target systems. Check that the copied macOS app still exports after ejecting the DMG.
 4. Review the release notes and publish the draft once the checks pass. Windows binaries are unsigned and the macOS app is ad hoc signed without notarization. Account for operating-system security warnings before distribution.

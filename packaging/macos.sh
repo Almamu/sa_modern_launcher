@@ -18,7 +18,7 @@ for mode in portable installed; do
     codesign --force --sign - "$bundle"
   fi
   codesign --verify --deep --strict "$bundle"
-  lipo -verify_arch "$ARCH" "$bundle/Contents/MacOS/sa_modern_launcher"
+  lipo "$bundle/Contents/MacOS/sa_modern_launcher" -verify_arch "$ARCH"
   "$bundle/Contents/MacOS/sa_modern_launcher" --check-distribution "$mode"
   if [[ $mode == portable ]]; then
     ditto -c -k --keepParent "$bundle" "dist/$prefix-portable.zip"

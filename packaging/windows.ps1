@@ -6,7 +6,7 @@ $triplet = "$arch-windows"
 $toolchain = "$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
 # Build Qt for the actual target, including 32-bit Windows.
 if ($arch -eq "x86") {
-    vcpkg install "qtbase[core,widgets,network,windeployqt,png,thread,future]:$triplet" "libarchive[core,lzma]:$triplet" --host-triplet $triplet
+    vcpkg install "qtbase[core,widgets,network,windeployqt,png,thread,future]:$triplet" "libarchive[core,lzma]:$triplet" --host-triplet $triplet --overlay-triplets="$PWD/packaging/triplets"
 } else {
     vcpkg install "libarchive[core,lzma]:$triplet"
 }

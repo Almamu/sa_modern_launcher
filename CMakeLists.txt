@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
-project(sa_modern_launcher VERSION 0.1.0 LANGUAGES CXX)
+include(cmake/Version.cmake)
+project(sa_modern_launcher VERSION "${launcher_version}" LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
