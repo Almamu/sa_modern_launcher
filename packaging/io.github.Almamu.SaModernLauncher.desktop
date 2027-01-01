@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=sa_modern Launcher
+Exec=sa_modern_launcher
+Icon=io.github.Almamu.SaModernLauncher
+Categories=Game;
+Terminal=false

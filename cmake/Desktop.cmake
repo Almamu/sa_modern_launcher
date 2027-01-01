@@ -88,3 +88,10 @@ target_sources(adapters PRIVATE src/adapters/transfer.cpp src/adapters/migration
 include(cmake/Portable.cmake)
 target_sources(desktop PRIVATE src/desktop/library.cpp)
 target_sources(sa_modern_launcher PRIVATE src/app/archives.cpp)
+target_compile_definitions(sa_modern_launcher PRIVATE SA_LAUNCHER_VERSION="${PROJECT_VERSION}")
+if(APPLE)
+  set_target_properties(sa_modern_launcher PROPERTIES
+    MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.Almamu.SaModernLauncher"
+    MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+    MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}")
+endif()
