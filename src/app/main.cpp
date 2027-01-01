@@ -10,6 +10,7 @@ using namespace sa;
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
     QCoreApplication::setApplicationName("sa_modern");
+    QCoreApplication::setApplicationVersion(QStringLiteral(SA_LAUNCHER_VERSION));
     // Deployment smoke test. Load the real platform plugin without touching user state.
     if (app.arguments().value(1) == "--check-distribution") {
         const auto defaults = nativeStorage();
@@ -111,7 +112,7 @@ int main(int argc, char **argv) {
                                        &dialog, QObject::tr("Export a portable copy"));
             if (dest.isEmpty())
                 return;
-            auto payload = paths.home + "/Portable";
+            auto payload = portablePayload(paths);
             QList<SavedPackage> packages;
             if (!perform(&dialog, QObject::tr("Checking saved packages…"), [&](const auto &) {
                     packages = Library(current.archives, evidence).verified();

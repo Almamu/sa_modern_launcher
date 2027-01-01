@@ -1,0 +1,134 @@
+name: Package launcher
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - packaging/**
+      - cmake/**
+      - CMakeLists.txt
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+            git rev-list --first-parent origin/main | grep -Fx "$(git rev-parse HEAD)"
+            export SA_RELEASE_VERSION=${GITHUB_REF_NAME#v}
+          fi
+          cmake -P cmake/Version.cmake
+
+  package:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-2022, arch: x86}
+          - {os: windows-2022, arch: x64}
+          - {os: macos-15, arch: arm64}
+          - {os: ubuntu-24.04, arch: x86_64}
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      SA_RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch }}
+      - if: runner.os == 'Windows'
+        uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/vcpkg/archives
+          key: vcpkg-${{ matrix.os }}-${{ matrix.arch }}-${{ hashFiles('packaging/windows.ps1', 'packaging/triplets/**') }}
+      - if: runner.os == 'macOS'
+        run: |
+          brew install libarchive
+          echo "LibArchive_ROOT=$(brew --prefix libarchive)" >> "$GITHUB_ENV"
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libarchive-dev libgl-dev libxkbcommon-dev libxcb-cursor0 libxcb-xinerama0 libxcb-icccm4 libxcb-keysyms1 libxkbcommon-x11-0 patchelf flatpak desktop-file-utils librsvg2-bin file
+      - if: runner.os != 'Windows' || matrix.arch == 'x64'
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ runner.os == 'macOS' && '6.12.1' || '6.8.3' }}
+      - if: runner.os == 'Windows'
+        run: ./packaging/windows.ps1
+      - if: runner.os == 'macOS'
+        run: bash packaging/macos.sh
+      - if: runner.os == 'Linux'
+        run: bash packaging/linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ runner.os }}-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  assemble:
+    needs: [prepare, package]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: dist
+      - name: Check release inventory and generate checksums
+        working-directory: dist
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          for suffix in windows-{x86,x64}-{setup.exe,portable.zip} macos-arm64-{installer.dmg,portable.zip} linux-x86_64-{launcher.AppImage,launcher.flatpak,portable.tar.gz}; do
+            test -s "sa_modern_launcher-$VERSION-$suffix"
+          done
+          test "$(ls -1 | wc -l)" -eq 9
+          sha256sum sa_modern_launcher-* > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: dist/*
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: assemble
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          persist-credentials: false
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          notes=(--generate-notes)
+          if [[ -f "source/docs/$GITHUB_REF_NAME.md" ]]; then
+            notes=(--notes-file "source/docs/$GITHUB_REF_NAME.md")
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft "${notes[@]}" SHA256SUMS sa_modern_launcher-*

@@ -35,10 +35,14 @@ if(WIN32 OR APPLE)
     # The complete redistributable tree must travel with the executable.
     install(CODE [[
       set(stage "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}")
-      if(EXISTS "${stage}/plugins/platforms/qwindows.dll")
-        file(COPY "${stage}/plugins/" DESTINATION "${stage}/bin")
-        file(WRITE "${stage}/bin/qt.conf" "[Paths]\nPrefix=.\nPlugins=.\n")
-      endif()
+      # The Qt SDK and vcpkg use different deployment prefixes.
+      foreach(plugins IN ITEMS "plugins" "Qt6/plugins")
+        if(EXISTS "${stage}/${plugins}/platforms/qwindows.dll")
+          file(COPY "${stage}/${plugins}/" DESTINATION "${stage}/bin")
+          file(WRITE "${stage}/bin/qt.conf" "[Paths]\nPrefix=.\nPlugins=.\n")
+          break()
+        endif()
+      endforeach()
       if(NOT EXISTS "${stage}/bin/platforms/qwindows.dll")
         message(FATAL_ERROR "Missing Windows platform plugin")
       endif()
@@ -88,3 +92,10 @@ target_sources(adapters PRIVATE src/adapters/transfer.cpp src/adapters/migration
 include(cmake/Portable.cmake)
 target_sources(desktop PRIVATE src/desktop/library.cpp)
 target_sources(sa_modern_launcher PRIVATE src/app/archives.cpp)
+target_compile_definitions(sa_modern_launcher PRIVATE SA_LAUNCHER_VERSION="${PROJECT_VERSION}")
+if(APPLE)
+  set_target_properties(sa_modern_launcher PROPERTIES
+    MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.Almamu.SaModernLauncher"
+    MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+    MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}")
+endif()

@@ -11,4 +11,5 @@ Distribution distribution();
 StoragePaths resolveStorage(Distribution, QString home, QString config, QString data,
                             QString cache);
 StoragePaths nativeStorage();
+QString portablePayload(const StoragePaths &paths);
 } // namespace sa
