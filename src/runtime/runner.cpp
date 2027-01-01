@@ -1,73 +1,100 @@
 #include "runner.hpp"
 namespace sa {
+Runner::Runner(Work w, Publish p, int ms) : work(std::move(w)), show(std::move(p)), budget(ms) {
+    deadline.setSingleShot(true);
+    deadline.setTimerType(Qt::PreciseTimer);
+    connect(&deadline, &QTimer::timeout, this, [this] {
+        auto s = session.state();
+        if (s.phase == Phase::Checking) {
+            s.phase = Phase::LocalCheck;
+            s.lookupFailed = true;
+            show(s);
+        }
+    });
+}
 Runner::~Runner() {
-    launchAvailable = false;
-    stop = true;
-    if (worker) {
+    if (active)
+        active->revoke();
+    for (auto *worker : workers) {
         worker->wait();
         delete worker;
     }
 }
-void Runner::send(Command c) {
+bool Runner::send(Command c, Choice choice) {
+    auto before = session.state();
     if (!session.command(c))
-        return;
+        return false;
+    if (active)
+        active->revoke();
+    deadline.stop();
     if (c == Command::Close || c == Command::Settings) {
-        launchAvailable = false;
-        deadline.stop();
-        stop = true;
-        return;
+        if (c == Command::Close && busy()) {
+            before.phase = Phase::Closing;
+            show(before);
+        }
+        return true;
     }
-    if (worker) {
-        worker->wait();
-        delete worker;
-    }
-    stop = false;
-    launchAvailable = true;
+    active = std::make_shared<Ticket>();
+    active->launch = session.preparing();
     auto attempt = session.state().attempt;
-    worker = QThread::create([this, attempt, c] {
+    auto *worker = QThread::create([this, ticket = active, attempt, c, choice, home = before.home,
+                                    run = work] {
+        // Queue storage operations off the GUI thread. Superseded jobs never reuse a claim.
+        std::lock_guard lock(serial);
+        if (ticket->stop)
+            return;
         uint64_t seq = 0;
-        Publish emitState = [&](Snapshot s) {
+        Publish publish = [&](Snapshot s) {
             s.attempt = attempt;
             s.sequence = ++seq;
             QMetaObject::invokeMethod(
                 this,
-                [this, s] {
-                    if (session.accept(s)) {
-                        if (s.phase == Phase::Checking)
-                            deadline.start(budget);
-                        else
-                            deadline.stop();
+                [this, s, ticket] {
+                    if (ticket->stop || !session.accept(s))
+                        return;
+                    if (s.phase == Phase::Checking && !deadline.isActive() && !session.preparing())
+                        deadline.start(budget);
+                    else if (s.phase != Phase::Checking)
+                        deadline.stop();
+                    show(s);
+                },
+                Qt::QueuedConnection);
+        };
+        auto settled = [this, ticket](bool success) {
+            QMetaObject::invokeMethod(
+                this,
+                [this, ticket, success] {
+                    if (ticket->stop || !deadline.isActive())
+                        return;
+                    deadline.stop();
+                    if (!success) {
+                        auto s = session.state();
+                        s.phase = Phase::LocalCheck;
+                        s.lookupFailed = true;
                         show(s);
                     }
                 },
                 Qt::QueuedConnection);
         };
         try {
-            auto settled = [this, attempt](bool success) {
-                QMetaObject::invokeMethod(
-                    this,
-                    [this, attempt, success] {
-                        auto s = session.state();
-                        if (s.attempt != attempt || !deadline.isActive() || stop)
-                            return;
-                        deadline.stop();
-                        if (!success) {
-                            s.phase = Phase::LocalCheck;
-                            s.lookupFailed = true;
-                            show(s);
-                        }
-                    },
-                    Qt::QueuedConnection);
-            };
-            work({c, attempt, [this] { return launchAvailable.exchange(false); }, settled},
-                 emitState, stop);
+            Request request{c, attempt, {}, settled, home, choice};
+            if (ticket->launch)
+                request.claimLaunch = [ticket] { return ticket->launch.exchange(false); };
+            run(request, publish, ticket->stop);
         } catch (const Failure &f) {
             Snapshot s;
             s.phase = f.phase;
             s.detail = f.detail;
-            emitState(s);
+            s.home = home;
+            publish(s);
         }
     });
+    workers.append(worker);
+    connect(worker, &QThread::finished, this, [this, worker] {
+        workers.removeOne(worker);
+        worker->deleteLater();
+    });
     worker->start();
+    return true;
 }
 } // namespace sa

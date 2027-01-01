@@ -9,6 +9,8 @@ struct Request {
     uint64_t attempt;
     std::function<bool()> claimLaunch;
     std::function<void(bool)> lookupFinished;
+    std::shared_ptr<const Home> home;
+    Choice choice;
 };
 using Work = std::function<void(Request, Publish, const std::atomic_bool &)>;
 } // namespace sa

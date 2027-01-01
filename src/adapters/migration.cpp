@@ -15,7 +15,9 @@ void migrate(const StoragePaths &from, const StoragePaths &to, const Preferences
     if (stop)
         throw Failure{Phase::Interrupted};
     savePreferences(to, prefs);
-    if (loadPreferences(to).source != prefs.source || stop)
+    const auto saved = loadPreferences(to);
+    if (saved.source != prefs.source || saved.gameVersion != prefs.gameVersion ||
+        saved.versionReset || saved.options != prefs.options || saved.build != prefs.build || stop)
         throw Failure{Phase::Interrupted};
     if (!QDir().mkpath(from.preferences) || directoryIdentity(from.preferences).isEmpty())
         throw Failure{Phase::Permission};

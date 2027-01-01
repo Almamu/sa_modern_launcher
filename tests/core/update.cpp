@@ -18,6 +18,9 @@ int main() {
     CHECK(fileAction("", "", "new") == Action::Create);
     Fixture f;
     CHECK(f.session.command(Command::Start));
+    CHECK(!f.publish(Phase::Download));
+    f.ready();
+    CHECK(f.session.command(Command::Play));
     for (auto p : {Phase::Download, Phase::Streaming, Phase::Installing, Phase::Verifying}) {
         CHECK(f.publish(p));
         CHECK(!f.session.consumeLaunch(1));
@@ -26,6 +29,8 @@ int main() {
     CHECK(!f.publish(Phase::Starting));
     Fixture failure;
     CHECK(failure.session.command(Command::Start));
+    failure.ready();
+    CHECK(failure.session.command(Command::Play));
     CHECK(failure.publish(Phase::Download));
     CHECK(failure.publish(Phase::Integrity));
     CHECK(!failure.session.command(Command::Play));

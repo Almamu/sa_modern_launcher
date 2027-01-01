@@ -16,4 +16,5 @@ int main() {
     CHECK(offlineRelease(library, "linux-x86-64", "v8.9.0")->tag == "v8.9.0");
     CHECK(!offlineRelease(library, "linux-x86-64", "v7.0.0"));
     CHECK(!offlineRelease(library, "macos-arm64", ""));
+    CHECK(!offlineRelease(library, "linux-x86-64", "v8.8.0"));
 }

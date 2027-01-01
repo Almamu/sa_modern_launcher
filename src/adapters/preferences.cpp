@@ -5,6 +5,39 @@ namespace sa {
 static QString settingsFile(const StoragePaths &paths) {
     return paths.preferences + "/preferences.json";
 }
+static QJsonObject settingsObject(const StoragePaths &paths) {
+    auto file = settingsFile(paths);
+    if (QFileInfo(file).isSymLink())
+        throw Failure{Phase::Unsafe};
+    if (!QFileInfo::exists(file))
+        return {{"schema", 1}};
+    auto obj = readJson(file);
+    if (obj["schema"] != 1)
+        throw Failure{Phase::Invalid, "preferences"};
+    return obj;
+}
+static void setChoice(QJsonObject &obj, const std::string &tag) {
+    if (tag.empty())
+        obj.remove("gameVersion");
+    else if (version(tag))
+        obj["gameVersion"] = q(tag);
+    else
+        throw Failure{Phase::Invalid, "gameVersion"};
+}
+// All preference writers read the latest complete object inside the same critical section.
+static void editSettings(const StoragePaths &paths, const std::function<void(QJsonObject &)> &edit) {
+    static QMutex mutex;
+    QMutexLocker guard(&mutex);
+    if (!QDir().mkpath(paths.preferences) || directoryIdentity(paths.preferences).isEmpty())
+        throw Failure{Phase::Permission};
+    Lock lock(paths.preferences);
+    auto obj = settingsObject(paths);
+    edit(obj);
+    saveJson(settingsFile(paths), obj);
+}
+void saveChoice(const StoragePaths &paths, const std::string &tag) {
+    editSettings(paths, [&](QJsonObject &obj) { setChoice(obj, tag); });
+}
 StoragePaths installedStorage() {
     using P = QStandardPaths;
     return resolveStorage(Distribution::Installed, QCoreApplication::applicationDirPath(),
@@ -28,12 +61,24 @@ StoragePaths configuredPaths(StoragePaths paths, const Preferences &p) {
 }
 Preferences loadPreferences(const StoragePaths &paths) {
     Preferences p;
-    auto path = settingsFile(paths);
-    if (!QFileInfo::exists(path))
-        return p;
-    auto obj = readJson(path);
-    if (obj["schema"] != 1)
-        throw Failure{Phase::Invalid, "preferences"};
+    auto obj = settingsObject(paths);
+    if (obj.contains("gameVersion")) {
+        auto tag = obj.value("gameVersion").toString().toStdString();
+        if (version(tag))
+            p.gameVersion = tag;
+        else {
+            p.versionReset = true;
+            try {
+                editSettings(paths, [&](QJsonObject &current) {
+                    if (current.value("gameVersion") == obj.value("gameVersion"))
+                        current.remove("gameVersion");
+                });
+            } catch (const Failure &) {
+                // Still show the reset notice if the preferences are read-only.
+                p.versionSaveFailed = true;
+            }
+        }
+    }
     p.source = obj["source"].toString().toStdString();
     p.build = obj["build"].toString().toStdString();
     if (paths.mode == StorageMode::Portable)
@@ -52,14 +97,13 @@ void savePreferences(const StoragePaths &paths, const Preferences &p) {
             source.startsWith(paths.archives + "/"))
             throw Failure{Phase::Invalid, p.source};
     }
-    if (!QDir().mkpath(paths.preferences) || directoryIdentity(paths.preferences).isEmpty())
-        throw Failure{Phase::Permission};
-    QJsonObject obj{{"schema", 1},
-                    {"source", q(p.source)},
-                    {"build", q(p.build)},
-                    {"windowed", p.options == Preferences::Options::Windowed}};
-    if (paths.mode == StorageMode::Portable)
-        obj["game"] = q(p.portableGame);
-    saveJson(settingsFile(paths), obj);
+    editSettings(paths, [&](QJsonObject &obj) {
+        obj["source"] = q(p.source);
+        obj["build"] = q(p.build);
+        obj["windowed"] = p.options == Preferences::Options::Windowed;
+        if (paths.mode == StorageMode::Portable)
+            obj["game"] = q(p.portableGame);
+        setChoice(obj, p.gameVersion);
+    });
 }
 } // namespace sa

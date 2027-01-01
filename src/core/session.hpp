@@ -4,10 +4,11 @@
 namespace sa {
 class Session {
     Snapshot current;
-    bool closing = false, launched = false, editing = false;
+    bool authorized = false, closing = false, launched = false, editing = false;
 
   public:
     const Snapshot &state() const { return current; }
+    bool preparing() const { return authorized; }
     bool command(Command);
     bool accept(Snapshot);
     bool consumeLaunch(uint64_t attempt);
