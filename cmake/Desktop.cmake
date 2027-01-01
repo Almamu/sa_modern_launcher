@@ -35,10 +35,14 @@ if(WIN32 OR APPLE)
     # The complete redistributable tree must travel with the executable.
     install(CODE [[
       set(stage "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}")
-      if(EXISTS "${stage}/plugins/platforms/qwindows.dll")
-        file(COPY "${stage}/plugins/" DESTINATION "${stage}/bin")
-        file(WRITE "${stage}/bin/qt.conf" "[Paths]\nPrefix=.\nPlugins=.\n")
-      endif()
+      # The Qt SDK and vcpkg use different deployment prefixes.
+      foreach(plugins IN ITEMS "plugins" "Qt6/plugins")
+        if(EXISTS "${stage}/${plugins}/platforms/qwindows.dll")
+          file(COPY "${stage}/${plugins}/" DESTINATION "${stage}/bin")
+          file(WRITE "${stage}/bin/qt.conf" "[Paths]\nPrefix=.\nPlugins=.\n")
+          break()
+        endif()
+      endforeach()
       if(NOT EXISTS "${stage}/bin/platforms/qwindows.dll")
         message(FATAL_ERROR "Missing Windows platform plugin")
       endif()
