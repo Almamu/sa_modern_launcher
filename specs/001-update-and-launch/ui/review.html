@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sa_modern · Update and launch · UI 01 + UI 02</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf1f5;color:#182334;font:14px system-ui,sans-serif}
+main{max-width:1450px;margin:auto;padding:28px 32px 50px}
+header,.label,.bartext,.platforms{display:flex;align-items:center;justify-content:space-between}
+h1{font-size:26px;letter-spacing:-.7px;margin:0} header b,.label span{font-size:12px;letter-spacing:1.3px;color:#40536a}
+p{margin:6px 0 0;line-height:1.5;color:#48586c}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0}
+a{background:#fff;text-decoration:none;padding:7px 13px;border-radius:20px;color:#254367;font-weight:600;font-size:13px}
+a:hover,a:focus{background:#154f91;color:white}
+.grid,.platforms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px}
+.platforms{position:sticky;top:0;background:#edf1f5;z-index:3;padding:10px 0;font-weight:650;border-bottom:1px solid #c9d2dc}
+.label{margin:23px 0 12px;font-size:15px;font-weight:650;scroll-margin-top:54px}
+.label strong{color:#1f5c99;margin-right:10px;font-size:13px}
+article{--accent:#0067b8;background:#fafafa;border:1px solid #c9ced5;border-radius:9px;overflow:hidden;box-shadow:0 6px 14px #25385114;color:#202124;font:14px "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column}
+.title{display:flex;align-items:center;position:relative;height:39px;padding:0 14px;font-size:12px;background:#f3f5f8}
+.win .title:before{content:"";width:15px;height:15px;background:var(--accent);clip-path:polygon(0 0,100% 50%,0 100%,0 68%,44% 50%,0 33%);margin-right:9px}
+.close{position:absolute;right:13px;font-size:19px;line-height:1;font-weight:400}
+.linux{--accent:#1c64c5;border-radius:14px;font-family:Cantarell,system-ui,sans-serif}
+.linux .title,.mac .title{justify-content:center;font-weight:650;font-size:13px;background:#fff;border-bottom:1px solid #ddd}
+.linux .close{background:#e8e8e8;border-radius:50%;width:24px;text-align:center;line-height:23px;right:9px}
+.mac{--accent:#0065dc;background:#f6f6f6;border-radius:12px;font-family:-apple-system,system-ui,sans-serif}
+.mac .title{background:#eee;height:32px}
+.mac .close{left:13px;background:#ff6058;border-radius:50%;width:12px;height:12px;box-shadow:20px 0 #ffbd44,40px 0 #28c840;font-size:0}
+.content{padding:21px 22px;flex:1}
+h3{margin:0 0 7px;font-size:18px;line-height:1.35;letter-spacing:-.35px;display:flex;align-items:center;gap:9px;font-weight:650}
+.mac h3{font-size:16px}.mac .content{font-size:13px}
+.content p{color:#424954;overflow-wrap:anywhere}
+i{border-radius:50%;width:19px;height:19px;flex:none;display:inline-grid;place-items:center;font:bold 14px system-ui;color:white;background:#b42328}
+.warn i{background:#ffcf62;color:#593700}
+.busy i{border:3px solid #d5deeb;border-top-color:var(--accent);border-right-color:var(--accent);background:none}
+.track{margin:16px 0 8px;height:5px;border-radius:6px;background:#d8dfe6}
+.track div{height:100%;background:var(--accent);border-radius:6px;width:62%}
+.track .pulse{width:26%;margin-left:31%}
+.bartext{font-size:13px;color:#445264;font-variant-numeric:tabular-nums}
+footer{display:flex;justify-content:flex-end;gap:10px;padding:15px 20px;flex-wrap:wrap}
+.win footer{border-top:1px solid #e3e3e3;background:#f1f1f1}
+footer span{padding:6px 14px;min-width:76px;text-align:center;background:white;border:1px solid #ccd0d5;border-radius:5px;font-size:13px}
+.linux footer span{background:#e9e9ea;border:none;border-radius:9px;font-weight:650;padding:9px 16px}
+.mac footer span{border-radius:7px;padding:4px 12px;box-shadow:0 1px 2px #0001}
+footer span.primary{background:var(--accent);color:white;border-color:transparent;outline:2px solid var(--accent);outline-offset:2px}
+nav[hidden],small{display:none}
+header{gap:12px;flex-wrap:wrap}
+section{break-inside:avoid}
+@media(max-width:1120px){.grid{grid-template-columns:1fr}.platforms{display:none}small{display:block;color:#40536a;font-weight:650;margin-bottom:8px}main{max-width:600px;padding:20px 12px}.label span{display:none}.label{scroll-margin-top:10px}footer{padding:14px;gap:8px}}
+</style>
+<main>
+<header><h1>Update and launch</h1><b>UI 01 + UI 02</b></header>
+<p>sa_modern Launcher · Static design review · Sample versions and paths · Outlined actions show keyboard focus.</p>
+<nav aria-label="Jump to a state group"><a href="#S09b">UI 02 review</a><a href="#S01">Version check</a><a href="#S02">Download</a><a href="#S04">Install</a><a href="#S06">Launch</a><a href="#S07">Warnings</a><a href="#S10">Folder</a><a href="#S12">Recovery</a><a href="#S19">Launch error</a></nav>
+<div class="platforms"><div>Windows 11</div><div>Linux · GNOME</div><div>macOS</div></div>
+<div id="views"></div>
+</main>
+<script>
+const systems=['Windows 11','Linux · GNOME','macOS'];
+const folders=['C:\\Games\\SA','/home/alex/Games/SA','/Users/alex/Games/SA'];
+const states=[
+['Version check','Checking for updates…','Looking for the latest sa_modern release.','busy'],
+['Known size','Downloading 1.5.0','Updating sa_modern from 1.4.0.','known'],
+['Unknown size','Downloading 1.5.0','Updating sa_modern from 1.4.0.','unknown'],
+['Installation','Installing 1.5.0…','The download is complete. Applying the update.','busy'],
+['Verification','Verifying 1.5.0…','Checking the installed files before launch.','busy'],
+['Automatic launch','Starting sa_modern…','Opening the game in {folder}.','busy'],
+['Online check failed','Couldn’t check for updates','The release service is unreachable. Your copy is playable but may be out of date.','warn',true],
+['Local version unknown','Installed version unknown','We couldn’t read the local version. You can play this copy, but it may be out of date.','warn',true],
+['Check failed · play blocked','Couldn’t check for updates','The game executable is missing in {folder}. Restore it before retrying.','warn'],
+['Invalid folder','Game files missing','No supported game found in {folder}. Restore the game files here or run the launcher from your game folder.'],
+['Platform unavailable','No compatible download','This release has no build for {os}. Try again when a compatible build is available.'],
+['Transfer interrupted','Download interrupted','Your game hasn’t changed. Check your connection and retry the update.'],
+['Verification failure','Update verification failed','The previous copy is intact. Retry to download a fresh copy.'],
+['Write permission','Can’t write to this folder','Check your write permissions for {folder}, then retry.'],
+['Storage','Not enough space','Free up 250 MB on the drive containing {folder}, then retry.'],
+['Protected file','Update stopped','A local change to settings.ini would be lost. Back it up and resolve the conflict before retrying.'],
+['Unsafe destination','Unsafe update blocked','The update would write outside {folder}. Wait for a corrected release.'],
+['Installation failure','Couldn’t install the update','Your previous copy is intact. Close any running game and retry.'],
+['Launch error','Couldn’t start sa_modern','Check that you have permission to run the game in {folder}, then retry.'],
+['Interrupted installation','Restoring the previous version…','An earlier update was interrupted. We’ll check for updates after recovery.','busy'],
+['Recovery failed','Couldn’t restore the game','Some files are still in use. Close the game and retry recovery.'],
+['Launch conflict','Launch blocked','A conflicting file, plugin.asi, is active in {folder}. Disable it and retry.']
+];
+states.push(
+ ['UI 02 · Inspection timeout','Game check timed out','We couldn’t finish checking the files in {folder}. Retry before playing.','warn'],
+ ['UI 02 · Folder busy','Another launcher is running','Another launcher is using {folder}. Wait for it to finish, then retry.'],
+ ['UI 02 · Recovery blocked','Couldn’t verify recovery','Keep the files in {stateDir}. Check your backup before retrying recovery.']
+);
+const params = new URLSearchParams(location.search);
+const install = params.has('install');
+const firstInstall = [
+ ['S01','Release check','Checking for sa_modern…','Looking for the latest compatible release.','busy'],
+ ['S02','Known size','Downloading 1.5.0','Preparing to install sa_modern for the first time.','known'],
+ ['S03','Unknown size','Downloading 1.5.0','Preparing to install sa_modern for the first time.','unknown'],
+ ['S04','Verified download','Installing 1.5.0…','The download passed verification. Unpacking sa_modern.','busy'],
+ ['S04b','Independent data copy','Copying game files…','Copying your game data to {dataDir}. Your original files will stay in place.','busy'],
+
+ ['S05','Final check','Verifying 1.5.0…','Checking sa_modern and your game data before launch.','busy'],
+ ['S06','Automatic launch','Starting sa_modern…','Using game data in {dataDir}.','busy'],
+ ['S09','Offline before installation','Couldn’t check for releases','Connect to the internet and retry to install sa_modern. There’s no installed copy to play yet.','warn'],
+ ['S09b','Inspection timeout','Game check timed out','We couldn’t finish checking the files in {folder}. Retry before installing.','warn'],
+ ['S10','Required asset missing','Game files missing','Restore models{sep}gta3.img in {folder} from your PC 1.0 US game, then retry.'],
+
+ ['S11','Platform unavailable','No compatible download','This release has no build for {os}. Retry when a compatible build is available.'],
+ ['S12','Transfer interrupted','Download interrupted','Installation hasn’t started. Check your connection and retry the download.'],
+ ['S13','Archive rejected','Download verification failed','The download didn’t match the release checksum. Retry to download a fresh copy.'],
+ ['S14','Write permission','Can’t write to this folder','Check your write permissions for {folder}, then retry.'],
+ ['S15','Space for both directories','Not enough space','Free up 4.2 GB on the drive containing {folder} for sa_modern and the game data copy, then retry.'],
+
+ ['S16','Protected destination','Installation stopped','Copying would replace your changes to {dataDir}{sep}data{sep}gta.dat. Back up or move that file, then retry.'],
+ ['S17','Unsafe destination','Unsafe installation blocked','The package would write outside {folder}. Wait for a corrected release.'],
+ ['S18','Installation failure','Couldn’t install sa_modern','Some installation files are in use. Close any running game and retry.'],
+ ['S19','Launch failure','Couldn’t start sa_modern','Installation finished. Check permission to run the game in {runtimeDir}, then retry.'],
+ ['S22','Known conflict','Launch blocked','A conflicting file, plugin.asi, is active in {runtimeDir}. Disable it and retry.'],
+
+ ['S20','Interrupted installation','Recovering installation…','Checking files from the interrupted installation before trying again.','busy'],
+ ['S21','Files in use','Couldn’t resume installation','Some files are in use. Close the program using them and retry recovery.'],
+ ['S21b','Folder busy','Another launcher is running','Another launcher is using {folder}. Wait for it to finish, then retry.'],
+ ['S21c','Uncertain recovery','Couldn’t verify recovery','Keep the files in {stateDir}. Check the interrupted installation before retrying recovery.'],
+ ['S20b','Later repair from cache','Repairing sa_modern…','Restoring missing files from the verified download. Your original game files will stay in place.','busy']
+];
+const groups = ['Download and install','Launch and checks','Download failures','Installation and launch errors','Recovery and repair'];
+const examples = install ? firstInstall : states.map((state,n) =>
+ [['S09b','S21b','S21c'][n-22] || 'S'+String(n+1).padStart(2,'0'), ...state]);
+if (install) {
+ const page = groups.indexOf(params.get('group'));
+ document.title = 'sa_modern · First installation · UI 03';
+ document.querySelector('h1').textContent = page<0 ? 'First installation' : groups[page];
+ document.querySelector('header b').textContent = 'UI 03' + (page<0 ? '' : '   ·   '+(page+1)+' / 5');
+ document.querySelector('main > p').textContent = 'sa_modern Launcher · First installation and repair · Sample paths and sizes · Outlined actions show keyboard focus.';
+ const nav = document.querySelector('nav');
+ nav.innerHTML = groups.map((name,i)=>'<a href="#'+firstInstall[i*5][0]+'">'+name+'</a>').join('')+'<a href="review.html">UI 01 + 02</a>';
+ if (page>=0) {
+   nav.hidden = true;
+   examples.splice((page+1)*5);
+   examples.splice(0,page*5);
+ }
+} else {
+ document.querySelector('nav').insertAdjacentHTML('beforeend','<a href="?install">UI 03 · First installation</a>');
+}
+examples.forEach(([id,label,title,detail,kind='error',play])=>{
+ const download=['known','unknown'].includes(kind),actions=kind==='warn'||kind==='error';
+ const row=document.createElement('section');
+ row.innerHTML='<div class="label" id="'+id+'"><div><strong>'+id+'</strong>'+label+'</div><span>'+(actions?'PLAYER CHOICE':'AUTOMATIC')+'</span></div><div class="grid"></div>';
+ systems.forEach((system,k)=>{
+  const sep=k===0?'\\':'/';
+  const stateDir=folders[k]+sep+'.sa_modern_launcher';
+  const values={sep,stateDir,folder:folders[k],dataDir:stateDir+sep+'data',runtimeDir:stateDir+sep+'runtime',os:system.split(' ')[0]};
+  const message=detail.replace(/\{(\w+)\}/g,(_,name)=>values[name]);
+  const exit=k===0?'Exit':'Quit',secondary=play?['Play installed',exit]:[exit];
+  const buttons=k===0?['Retry',...secondary]:[...secondary.reverse(),'Retry'];
+  const bar=download?'<div class="track"><div class="'+(kind==='unknown'?'pulse':'')+'"></div></div><div class="bartext">'+(kind==='known'?'62 of 100 MB <b>62%</b>':'62 MB received')+'</div>':'';
+  row.lastChild.insertAdjacentHTML('beforeend',`<div style="display:grid;grid-template-rows:auto 1fr"><small>${system}</small><article class="${['win','linux','mac'][k]} ${kind}"><div class="title">sa_modern Launcher<span class="close">×</span></div><div class="content"><h3>${download?'':'<i>'+(actions?'!':'')+'</i>'}${title}</h3><p>${message}</p>${bar}</div>${actions?'<footer>'+buttons.map(b=>'<span class="'+(b==='Retry'?'primary':'')+'">'+b+'</span>').join('')+'</footer>':''}</article></div>`);
+ });
+ document.querySelector('#views').append(row);
+});
+</script>
+</html>
