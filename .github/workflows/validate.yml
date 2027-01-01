@@ -22,7 +22,7 @@ jobs:
           cmake --build build/core --config Release --parallel 3
           ctest --test-dir build/core -C Release --no-tests=error --output-on-failure
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libarchive-dev libgl-dev libxkbcommon-dev
+        run: sudo apt-get update && sudo apt-get install -y libarchive-dev libgl-dev libxkbcommon-dev patchelf
       - if: runner.os == 'macOS'
         run: |
           brew install libarchive
@@ -62,9 +62,20 @@ jobs:
             for lib in Core Gui Network Widgets DBus XcbQpa; do
               cp -L "$QT_ROOT_DIR/lib/libQt6$lib.so.6" "$payload/lib/"
             done
+            # The SDK ships its own ICU ABI. Resolve its SONAMEs before dropping
+            # LD_LIBRARY_PATH so the clean launch does not depend on the SDK.
+            for lib in "$QT_ROOT_DIR"/lib/libicu{data,i18n,uc}.so.[0-9]*; do
+              soname=$(patchelf --print-soname "$lib")
+              if [[ ! -e "$payload/lib/$soname" ]]; then cp -L "$lib" "$payload/lib/$soname"; fi
+            done
+            for lib in "$payload"/lib/*.so.*; do
+              chmod u+w "$lib"
+              patchelf --set-rpath '$ORIGIN' "$lib"
+            done
             cp "$QT_ROOT_DIR"/plugins/platforms/libq{offscreen,xcb}.so "$payload/platforms/"
             cp "$QT_ROOT_DIR"/plugins/tls/*.so "$payload/tls/"
             printf '[Paths]\nPrefix=.\nPlugins=.\n' > "$payload/qt.conf"
+            env -u LD_LIBRARY_PATH -u QT_PLUGIN_PATH QT_QPA_PLATFORM=offscreen "$payload/sa_modern_launcher" --check-distribution portable
             readelf -d "$payload/sa_modern_launcher" | grep -F '$ORIGIN/lib'
             if readelf -d "$payload/sa_modern_launcher" | grep -E '/nix/store|/build/|/Qt/'; then exit 1; fi
           else

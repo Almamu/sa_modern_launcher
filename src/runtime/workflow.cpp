@@ -204,6 +204,11 @@ Work workflow(QString source, StoragePaths paths, EvidenceStore evidence, Prefer
             if (play && (!managed || prior.empty() || prior != local.game.fingerprint))
                 throw Failure{Phase::Conflict, local.game.executable};
             prior = local.game.fingerprint;
+            // Verify the installed archive against its original platform first.
+            // New Apple Silicon releases may switch from arm64 to universal.
+            if (prefs.build.empty() && compatibleBuilds().contains("macos-arm64") &&
+                (!managed || remote.numeric() > version(local.game.tag)))
+                remote = discoverAppleSilicon(meta);
             const bool changeBuild = managed && !play && !prefs.build.empty() &&
                                      prefs.build != host.toStdString() &&
                                      remote.numeric() >= version(local.game.tag);
@@ -242,6 +247,7 @@ Work workflow(QString source, StoragePaths paths, EvidenceStore evidence, Prefer
                 return;
             }
             if (action == Phase::Download) {
+                s.build = remote.platform;
                 s.target = remote.tag;
                 s.operation = managed ? Operation::Update : Operation::Install;
                 try {

@@ -14,22 +14,24 @@ The full runs include the ten-second progress test and two 45-second inspection 
 
 | Criterion | Current evidence and gaps |
 | --- | --- |
-| SC-001 | One observed Linux game handoff on repeat. All hosts installed and reinspected a real release in isolation. Real first-run and upgrade handoffs remain to be checked across hosts. |
+| SC-001 | One observed Linux game handoff on repeat. All hosts installed and reinspected a real release in isolation. Windows and macOS each launched one game after a fresh install. The live upgrade fixture stops at launch authorization. It does not measure a game process after upgrade. |
 | SC-002 | Controlled progress passed on three hosts. Linux first advance was 102 ms. |
 | SC-003 | The unresolved lookup warning appeared at 29,829 ms in the recorded Linux run. The player walkthrough is deferred. |
 | SC-004 | Synthetic failure, rollback and recovery suites passed. No incomplete game launch was observed. |
-| SC-005 | Linux checked 405 real required paths. PC, PS2, mixed maps, modified and missing assets have automated coverage. Real PS2 overlay runs remain open. |
-| SC-006 | All hosts verified a release without a bundled release catalog. Synthetic v8.9.0 to v8.10.0 upgrades passed. |
-| SC-007 | Linux direct and launcher startup traces matched for the observed game inputs. Windows and macOS direct game comparisons remain open. |
+| SC-005 | All three hosts checked 405 real required paths. PC, PS2, mixed maps, modified and missing assets have automated coverage. Real PS2 overlay runs remain open. |
+| SC-006 | All hosts verified a release without a bundled release catalog. Synthetic v8.9.0 to v8.10.0 upgrades passed. Linux verified the live v0.4.0 to v0.5.0 upgrade, repeat, offline repair and corrupt archive rejection. See [live checks](update.md). |
+| SC-007 | Linux direct and launcher startup traces matched for the observed game inputs. Direct and launcher samples also matched on Windows and macOS. See [sampling limits](current.md). |
 | SC-008 | Synthetic base-only and manual folders preserved overlapping files. Full real-media combinations remain open. |
 | SC-009 | Transaction tests covered interrupted writes, rollback and changed destinations. Physical power loss was not tested. |
 | SC-010 | Candidate, reset, picker cancellation and stale session tests passed. Native first-use review remains open. |
-| SC-011 | Simulated users, isolated roots, migration, protected destinations and package ownership passed. Two real accounts and physical volume interruption remain open. |
+| SC-011 | Simulated users, isolated roots, migration, protected destinations and package ownership passed. Two Debian accounts used distinct roots with read-only application files. Physical interruption remains untested. |
 | SC-012 | Three packages, two architectures, offline selection, reimport and separate trust were checked with synthetic releases. |
 | SC-013 | Missing executable repair, digest substitution, quarantine, retry and locked evidence passed in fixtures. Real keyring lock and reconnect remain open. |
 | SC-014 | The 45-second checks passed on all hosts. The inactivity threshold has boundary tests. |
 | SC-015 | Manual decoys and personal files stayed outside managed transfers. Native modded gameplay and source relocation still need review. |
-| SC-016 | Windows and macOS exported real standalone payloads and launched them without SDK paths. A separate clean machine and a distributable non-Nix Linux payload remain open. |
+| SC-016 | Windows and macOS exported real standalone payloads and launched them without SDK paths. The non-Nix payload passed in an isolated runtime-only Debian installation with no network or developer paths. No second physical Linux computer was used. |
+
+The [first hosted run on ebd3387](https://github.com/Almamu/sa_modern_launcher/actions/runs/53066736073) passed macOS. Windows passed build and test before deployment. Ubuntu passed the desktop tests and exposed a missing ICU 73 dependency in the standalone deployment. The workflow now includes the Qt SDK's ICU libraries by SONAME, sets relative lookup paths and probes the launcher without SDK environment variables.
 
 See the [current validation checks](https://github.com/Almamu/sa_modern_launcher/pull/1/checks) for this revision. The earlier validation below applies only to the old launcher.
 

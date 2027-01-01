@@ -131,6 +131,16 @@ void configureTransfer(QMessageBox &box, bool portable, QString source, QString 
         ->setText(portable ? QObject::tr("Copy and switch") : QObject::tr("Export"));
     box.setDefaultButton(QMessageBox::Cancel);
 }
+QString migrationStatus(QString destination, int completed, int total) {
+    auto path = QFontMetrics(QApplication::font())
+                    .elidedText(QDir::toNativeSeparators(destination), Qt::ElideMiddle, 440);
+    return QObject::
+        tr("Copying your installation…\nVerifying the runtime, settings and archives.\nClosing now "
+           "keeps your current setup active.\n\nArchives     %1 of %2 copied\nDestination     %3")
+            .arg(completed)
+            .arg(total)
+            .arg(path);
+}
 void configureProgress(QProgressDialog &dialog, QString label) {
     dialog.setRange(0, 0);
     dialog.setLabelText(label);
@@ -139,15 +149,20 @@ void configureProgress(QProgressDialog &dialog, QString label) {
     dialog.setWindowModality(Qt::WindowModal);
 }
 bool perform(QWidget *parent, QString label, std::function<void(const std::atomic_bool &)> work,
-             Notice failure) {
+             Notice failure, std::function<QString()> status) {
     std::atomic_bool stop = false;
     QProgressDialog dialog(parent);
-    configureProgress(dialog, label);
+    configureProgress(dialog, status ? status() : label);
     QEventLoop loop;
     QObject::connect(&dialog, &QProgressDialog::canceled, &loop, [&] { stop = true; });
     auto future = std::async(std::launch::async, [&] { work(stop); });
     QTimer poll;
     QObject::connect(&poll, &QTimer::timeout, &loop, [&] {
+        if (status && !stop) {
+            const auto text = status();
+            if (dialog.labelText() != text)
+                dialog.setLabelText(text);
+        }
         if (future.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
             loop.quit();
     });

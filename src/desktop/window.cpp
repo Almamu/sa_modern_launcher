@@ -75,6 +75,10 @@ Window::Window(Style style) {
     progress->setFixedHeight(7);
     layout->addWidget(progress);
     note = label();
+    // Byte counts and percentages change on every tick. Keep their row one
+    // line high and let the static title and body determine the dialog width.
+    note->setWordWrap(false);
+    note->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     auto row = new QHBoxLayout;
     layout->addLayout(row);
     row->addStretch();
@@ -132,6 +136,31 @@ void Window::reject() {
     QDialog::reject();
 }
 void Window::render(const Snapshot &s) {
+    const auto transfer = [](Phase phase) {
+        return phase == Phase::Download || phase == Phase::Streaming;
+    };
+    const bool transferring = transfer(s.phase);
+    if (transferring) {
+        const int maximum = s.total ? 100 : 0;
+        if (progress->maximum() != maximum)
+            progress->setRange(0, maximum);
+        auto bytes = [](uint64_t n) {
+            return QLocale().formattedDataSize(n, 1, QLocale::DataSizeSIFormat);
+        };
+        if (s.total) {
+            int percent = int(100.0 * s.received / s.total);
+            progress->setValue(percent);
+            note->setText(
+                tr("%1 of %2    %3%").arg(bytes(s.received), bytes(s.total)).arg(percent));
+        } else
+            note->setText(tr("%1 received").arg(bytes(s.received)));
+        // A stream may acquire its total partway through the same download.
+        // Leave the native window and its layout alone during progress updates.
+        if (transfer(last.phase) && last.target == s.target && last.local == s.local) {
+            last = s;
+            return;
+        }
+    }
     static_cast<StatusSymbol *>(symbol)->setState(s);
     auto view = present(s);
     title->setText(view.title);
@@ -150,23 +179,8 @@ void Window::render(const Snapshot &s) {
     retry->setVisible(s.retry());
     quit->setVisible(s.retry());
     play->setVisible(s.play());
-    progress->hide();
-    note->hide();
-    if (s.phase == Phase::Download || s.phase == Phase::Streaming) {
-        progress->show();
-        note->show();
-        progress->setRange(0, s.total ? 100 : 0);
-        auto bytes = [](uint64_t n) {
-            return QLocale().formattedDataSize(n, 1, QLocale::DataSizeSIFormat);
-        };
-        if (s.total) {
-            int percent = int(100.0 * s.received / s.total);
-            progress->setValue(percent);
-            note->setText(
-                tr("%1 of %2    %3%").arg(bytes(s.received), bytes(s.total)).arg(percent));
-        } else
-            note->setText(tr("%1 received").arg(bytes(s.received)));
-    }
+    progress->setVisible(transferring);
+    note->setVisible(transferring);
     if (s.retry() && last.phase != s.phase)
         retry->setFocus();
     last = s;

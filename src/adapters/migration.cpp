@@ -2,7 +2,8 @@
 #include "platform/root.hpp"
 namespace sa {
 void migrate(const StoragePaths &from, const StoragePaths &to, const Preferences &prefs,
-             const QList<SavedPackage> &packages, const std::atomic_bool &stop) {
+             const QList<SavedPackage> &packages, const std::atomic_bool &stop,
+             std::function<void(int)> progress) {
     if (from.mode != StorageMode::Portable || to.mode != StorageMode::Installed ||
         from.runtime == to.runtime || from.archives == to.archives ||
         from.preferences == to.preferences)
@@ -10,7 +11,7 @@ void migrate(const StoragePaths &from, const StoragePaths &to, const Preferences
     if (QFileInfo::exists(to.preferences + "/preferences.json") &&
         loadPreferences(to).source != prefs.source)
         throw Failure{Phase::Protected, "migration destination"};
-    transferManaged(from, to, packages, stop);
+    transferManaged(from, to, packages, stop, progress);
     if (stop)
         throw Failure{Phase::Interrupted};
     savePreferences(to, prefs);

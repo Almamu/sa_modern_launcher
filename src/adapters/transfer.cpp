@@ -107,7 +107,8 @@ quint64 transferSize(const StoragePaths &from, const QList<SavedPackage> &packag
     return size;
 }
 void transferManaged(const StoragePaths &from, const StoragePaths &to,
-                     const QList<SavedPackage> &packages, const std::atomic_bool &stop) {
+                     const QList<SavedPackage> &packages, const std::atomic_bool &stop,
+                     std::function<void(int)> progress) {
     if (stop)
         throw Failure{Phase::Interrupted};
     QStringList roots;
@@ -128,6 +129,7 @@ void transferManaged(const StoragePaths &from, const StoragePaths &to,
     if (!QDir().mkpath(to.archives) || directoryIdentity(to.archives).isEmpty())
         throw Failure{Phase::Permission};
     requireSpace(transferSize(from, packages), QStorageInfo(to.archives).bytesAvailable());
+    int completed = 0;
     for (const auto &p : packages) {
         if (stop)
             throw Failure{Phase::Interrupted};
@@ -135,14 +137,16 @@ void transferManaged(const StoragePaths &from, const StoragePaths &to,
         if (QFileInfo::exists(dir)) {
             if (readPackage(dir).digest != p.digest)
                 throw Failure{Phase::Protected};
-            continue;
+        } else {
+            QTemporaryDir stage(to.archives + "/.incoming-XXXXXX");
+            if (!stage.isValid())
+                throw Failure{Phase::Permission};
+            writePackage(p, stage.path());
+            safeMove(to.archives, stage.path(), dir);
+            stage.setAutoRemove(false);
         }
-        QTemporaryDir stage(to.archives + "/.incoming-XXXXXX");
-        if (!stage.isValid())
-            throw Failure{Phase::Permission};
-        writePackage(p, stage.path());
-        safeMove(to.archives, stage.path(), dir);
-        stage.setAutoRemove(false);
+        if (progress)
+            progress(++completed);
     }
     if (QFileInfo::exists(to.runtime) && !QDir(to.runtime).isEmpty()) {
         if (receipt.isEmpty() ||

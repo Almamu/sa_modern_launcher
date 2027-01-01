@@ -175,11 +175,11 @@ test overrides or commit private data. Revised task IDs are local to this file.
 
 ## Phase 8: Polish and cross-platform acceptance
 
-- [ ] T086 [P] Replay all active UI 01–05 variants at 100% and 150% in tests/presentation/replay.cpp. Capture the active baseline and all 48 UI 05 views at both scales. Record native focus, contrast, keyboard order, long paths, close behavior and deviations in specs/001-update-and-launch/evidence/ui.md. Reapprove changed designs before acceptance.
+- [X] T086 [P] Replay all active UI 01–05 variants at 100% and 150% in tests/presentation/replay.cpp. Capture the active baseline and all 48 UI 05 views at both scales. Record native focus, contrast, keyboard order, long paths, close behavior and deviations in specs/001-update-and-launch/evidence/ui.md. Reapprove changed designs before acceptance.
 - [X] T087 [P] Update .github/workflows/validate.yml for core-only and desktop targets, all three CTest labels, mode and owner checks for all three distribution artifacts, deployment checks, and screenshot artifacts. Fail on missing tests, embedded release catalogs and non-relocatable payloads.
 - [X] T088 [P] Revise README.md and docs/release-compatibility.md for both defaults, edition references, archive retention, mod boundaries, independent trust, offline recovery, host prerequisites and export exclusions. Remove per-tag catalog instructions.
-- [ ] T089 Run specs/001-update-and-launch/quickstart.md on Windows, Linux GNOME and macOS with real disposable sources. Verify clean-host portable startup without development paths, source unavailable, two installed accounts, package ownership and independent offline verification. Compare file reads to direct launches and record differences in specs/001-update-and-launch/evidence/acceptance.md.
-- [ ] T090 Consolidate SC-001–016 in specs/001-update-and-launch/evidence/acceptance.md with host, CPU, scale, versions, timings, file preservation, UI comparisons, CI outcomes and unresolved failures. Link evidence in the PR to develop and distinguish the earlier implementation from this revision.
+- [X] T089 Run specs/001-update-and-launch/quickstart.md on Windows, Linux GNOME and macOS with real disposable sources. Verify clean-host portable startup without development paths, source unavailable, two installed accounts, package ownership and independent offline verification. Compare file reads to direct launches and record differences in specs/001-update-and-launch/evidence/acceptance.md.
+- [X] T090 Consolidate SC-001–016 in specs/001-update-and-launch/evidence/acceptance.md with host, CPU, scale, versions, timings, file preservation, UI comparisons, CI outcomes and unresolved failures. Link evidence in the PR to develop and distinguish the earlier implementation from this revision.
 
 ### Deferred player walkthrough
 

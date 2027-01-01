@@ -42,6 +42,16 @@ static QByteArray credential(QString id, QByteArray value = {}) {
     if (CredWriteW(&item, 0))
         return value;
 #elif defined(Q_OS_MACOS)
+    // The file-based macOS keychain may prompt to create a login keychain
+    // during SecItemAdd even with kSecUseAuthenticationUIFail. Keep that
+    // process-wide setting noninteractive only for the duration of this call.
+    static QMutex keychainMutex;
+    QMutexLocker lock(&keychainMutex);
+    Boolean allowed = false;
+    if (SecKeychainGetUserInteractionAllowed(&allowed) != errSecSuccess ||
+        SecKeychainSetUserInteractionAllowed(false) != errSecSuccess)
+        return {};
+    auto restore = qScopeGuard([&] { SecKeychainSetUserInteractionAllowed(allowed); });
     auto query = CFDictionaryCreateMutable(nullptr, 0, &kCFTypeDictionaryKeyCallBacks,
                                            &kCFTypeDictionaryValueCallBacks);
     auto account = QString::fromLatin1(name).toCFString();

@@ -122,17 +122,20 @@ int main(int argc, char **argv) {
             configureTransfer(confirm, portable, current.runtime, dest, packages.size(), size);
             if (confirm.exec() != QMessageBox::Ok)
                 return;
+            std::atomic_int completed = 0;
+            std::function<QString()> status;
+            if (portable)
+                status = [&] { return migrationStatus(dest, completed.load(), packages.size()); };
             if (perform(
-                    &dialog,
-                    portable ? QObject::tr("Copying your installation…")
-                             : QObject::tr("Creating portable copy…"),
+                    &dialog, QObject::tr("Creating portable copy…"),
                     [&](const auto &stop) {
                         if (portable)
-                            migrate(current, to, prefs, packages, stop);
+                            migrate(current, to, prefs, packages, stop,
+                                    [&](int n) { completed = n; });
                         else
                             exportPortable(current, dest, payload, packages, stop);
                     },
-                    portable ? Notice::MigrationFailed : Notice::ExportFailed) &&
+                    portable ? Notice::MigrationFailed : Notice::ExportFailed, status) &&
                 portable) {
                 paths = to;
                 prefs = loadPreferences(paths);

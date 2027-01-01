@@ -37,6 +37,14 @@ Release discover(QJsonObject m, QString platform) {
     }
     return r;
 }
+Release discoverAppleSilicon(QJsonObject metadata) {
+    auto universal = discover(metadata, "macos-universal");
+    // A duplicated or otherwise invalid universal asset must fail verification.
+    for (auto asset : metadata["assets"].toArray())
+        if (asset.toObject()["name"] == assetName(q(universal.tag), "macos-universal"))
+            return universal;
+    return discover(metadata, "macos-arm64");
+}
 QString expectedDigest(QByteArray sums, QString name) {
     QString result;
     for (auto line : sums.split('\n')) {

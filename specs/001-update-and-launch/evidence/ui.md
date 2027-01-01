@@ -4,7 +4,7 @@
 
 See the [96 UI 05 captures](ui05.md). The extended replay produced 70 states at each scale on each host. It checks long path wrapping, Retry focus, keyboard traversal, close events and Return after offline installation. Full verification filenames now fit after correcting a clipped build suffix. The first Windows offscreen run lacked fonts. The linked captures use the Windows platform plugin. Cocoa replay at Retina ratios 2 and 3 passed after disabling native modal alerts in the test only. Production keeps native alerts.
 
-Native dialog spacing and button order vary. The migration progress dialog offers Cancel and does not show a live per-archive count. The Cocoa views show visible focus and contrasting text on the dark palette. System alert decorations and final maintainer acceptance remain open. The older evidence below describes the earlier launcher.
+Native dialog spacing and button order vary. The V07 migration dialog now shows the destination and a live count of verified archives, including those already copied on a previous attempt. Cancel provides the same safe interruption as closing the dialog. The Cocoa views show visible focus and contrasting text on the dark palette. System alert decorations remain outside the widget captures. The older evidence below describes the earlier launcher.
 
 ## Earlier desktop baseline
 
@@ -94,3 +94,14 @@ Almamu approved the appearance of the implemented UI on 2026-12-31 after
 the S09 and S10 wording differences were reported. Windows and
 macOS used dark palettes. Check foreground GNOME text and control contrast,
 native decorations and physical keyboard behavior before signing off.
+
+## Stable download window, 2027-01-01
+
+Before the fix, the progress test observed a hide or resize during transfer updates on Cocoa and Linux. Each tick now updates the existing progress bar and a single-line byte counter. The window recalculates its layout when entering or leaving the transfer. No intermediate window resize or progress-bar hide was observed as bytes crossed unit boundaries and the stream acquired a total. The ten-second test first advanced after 106 ms and 104 ms on macOS, and 87 ms and 92 ms on Windows, at 100% and 150% respectively. Both scales passed on Linux.
+
+| Cocoa scale | Known size | Streaming | Client area |
+| --- | --- | --- | --- |
+| 100% | [S02](progress-macos/1/S02.png) | [S03](progress-macos/1/S03.png) | 840 × 300 physical pixels |
+| 150% | [S02](progress-macos/1.5/S02.png) | [S03](progress-macos/1.5/S03.png) | 1260 × 450 physical pixels |
+
+Both states occupied 420 × 150 logical pixels. The focused Retry button, keyboard traversal, long paths, close handling and Return after offline installation were exercised by replay. Windows used its native dark style, macOS used Cocoa dark appearance and GNOME used Wayland. The screenshots support visual comparison. They do not measure display calibration or certify a contrast ratio.

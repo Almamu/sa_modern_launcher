@@ -154,8 +154,8 @@ int main(int argc, char **argv) {
                               120000000);
             save(confirm, portable ? "V06" : "V26");
             QProgressDialog progress;
-            configureProgress(progress,
-                              portable ? "Copying your installation…" : "Creating portable copy…");
+            configureProgress(progress, portable ? migrationStatus(path + "/Copy", 2, 3)
+                                                 : "Creating portable copy…");
             save(progress, portable ? "V07" : "V27");
         }
         {

@@ -107,6 +107,14 @@ try { & $launcher } finally { Pop-Location }
 3. **Update (SC-002, SC-006)** — Use a previously installed older managed copy.
    Observe progress, verified activation and exactly one launch. Repeat after a
    simulated refusal to spawn. Retry must reuse the completed installation.
+   For an automated live check, run `build/desktop/tests/offline_fixture "$GAME_ROOT" v0.4.0`
+   (adjust for the build configuration and executable suffix). Choose an older
+   stable tag with a compatible asset and SHA256SUMS. This optional test uses
+   GitHub API requests and several full source checks. It installs both releases
+   under a temporary root, stops at launch authorization, repeats without a
+   download, then blocks network requests to test local repair and corrupt
+   archive rejection. It leaves the player folder in place. Use the separate
+   handoff test above to observe an actual game process.
 4. **Offline (SC-003, SC-006)** — With the game closed, move one managed runtime
    file aside in a disposable copy. Disable network access for the launcher.
    Expect local repair from the retained archive and a warning within 30 seconds.

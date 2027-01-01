@@ -50,3 +50,16 @@ evidence. Native game and end-to-end startup checks remain separate.
 On Linux x86-64, a private PID namespace mounted the player-owned game folder read-only. The launcher used separate writable storage, a disposable home and Xvfb. It identified the source, installed the official v0.5.0 package and started its executable. The first child exited in the dynamic loader because SDL2 was missing. With the SDL2 compatibility library available, both the repeat launch and the direct control reported ready. The host supplied steam-run and dummy audio.
 
 The openat and execve traces each showed one game exec with --data. After exec both processes opened the source data directory, data/default.dat and data/gta.dat. No different absolute game-data or runtime input paths were observed during this startup interval. This checks startup only. It does not cover later gameplay or establish the result for a different platform.
+
+## Windows and macOS direct-launch controls, 2027-01-01
+
+Both test hosts checked 405 real required assets. A fresh standalone launcher installed v0.5.0 in a separate writable tree. Each test then started the same executable directly with the same game data and observed open file handles for five seconds. The SHA-256 values of data/gta.dat, models/gta3.img and models/gta_int.img were unchanged after both runs.
+
+| Host | First handoff | Working directory and arguments | Comparison |
+| --- | ---: | --- | --- |
+| Windows 11 x64 | 60.12 s | Selected manual game folder, no additional arguments | One child in each run. Both samples saw models/gta3.img. |
+| macOS arm64 | 10.46 s | Selected PC data folder, separate --data argument | One child in each run. Both reported ready and the same nine open audio files. |
+
+These observations sample open handles. Short-lived reads may be absent. The Windows test stopped the control after sampling. macOS used a sandbox that denied writes to the source. Its first isolated login context exposed a blocking Keychain creation prompt. Suppressing keychain interaction during credential access let the fresh run finish without a prompt. A first comparison also counted a terminating process twice. The reported rerun restricted the control to its own PID.
+
+The game reported missing optional fonts, controller glyphs and prelit data on macOS. The launcher leaves file resolution to the game and did not add those files to the source.

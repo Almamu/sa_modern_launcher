@@ -16,7 +16,8 @@ enum class Notice {
     ExportFailed
 };
 bool perform(QWidget *, QString, std::function<void(const std::atomic_bool &)>,
-             Notice failure = Notice::Generic);
+             Notice failure = Notice::Generic, std::function<QString()> status = {});
+QString migrationStatus(QString destination, int completed, int total);
 
 void configureTransfer(QMessageBox &, bool switching, QString source, QString destination,
                        int packages, quint64 size);

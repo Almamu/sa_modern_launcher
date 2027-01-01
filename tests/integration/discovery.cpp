@@ -31,4 +31,16 @@ int main() {
         m["tag_name"] = "main";
         CHECK(discover(m, platform).tag.empty());
     }
+    QJsonObject apple{{"tag_name", "v1.0.0"}, {"id", 1}, {"draft", false}, {"prerelease", false}};
+    QJsonObject arm{{"name", assetName("v1.0.0", "macos-arm64")}, {"id", 2}, {"state", "uploaded"}};
+    QJsonObject universal{
+        {"name", assetName("v1.0.0", "macos-universal")}, {"id", 3}, {"state", "uploaded"}};
+    apple["assets"] = QJsonArray{arm};
+    CHECK(discoverAppleSilicon(apple).assetId == 2);
+    CHECK(!discover(apple, "macos-universal").assetId);
+    apple["assets"] = QJsonArray{arm, universal};
+    CHECK(discoverAppleSilicon(apple).assetId == 3);
+    CHECK(discover(apple, "macos-arm64").assetId == 2);
+    apple["assets"] = QJsonArray{arm, universal, universal};
+    CHECK(!discoverAppleSilicon(apple).assetId);
 }

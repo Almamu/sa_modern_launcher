@@ -12,6 +12,14 @@ int main() {
     Release r{"v8.10.0", p.name.toStdString(),    "", 1, 2, quint64(QFileInfo(p.path).size()),
               3,         platform().toStdString()};
     auto original = origin.retain(r, p.path, p.sums, p.digest);
+    auto from = resolveStorage(Distribution::Portable, a.root, {}, {}, {});
+    auto to = resolveStorage(Distribution::Installed, a.root, a.root + "/config", a.root + "/user",
+                             a.root + "/cache");
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        int completed = 0;
+        transferManaged(from, to, {original}, false, [&](int count) { completed = count; });
+        CHECK(completed == 1);
+    }
     auto share = a.root + "/share";
     CHECK(QDir().mkdir(share));
     auto exported = exportArchives({original}, share, false);

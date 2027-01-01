@@ -1,5 +1,13 @@
 # Update checkpoint
 
+## Separate runtime, 2027-01-01
+
+The live offline_fixture check used a temporary runtime, in-memory trust and the existing PC data path. Linux x86-64 upgraded from v0.4.0 to v0.5.0, retained both verified archives, reached launch authorization twice with no repeat download, repaired a missing executable while disconnected and blocked a second repair after truncating the temporary archive. The older archive still matched its digest. The test declined both launch authorizations.
+
+The first Apple Silicon run exposed a change from the v0.4.0 arm64 archive to the v0.5.0 universal archive. Automatic selection now prefers universal on Apple Silicon and falls back to arm64 when universal is absent. Explicit selections and the platform used to verify an installed archive stay unchanged. The Mac and Windows both reached launch authorization after upgrading. The shared GitHub API quota was exhausted during repeat checks. See [PR 1](https://github.com/Almamu/sa_modern_launcher/pull/1) for rerun results.
+
+## Earlier in-place updater
+
 On 2026-12-31 the Linux x86-64 launcher updated disposable v0.4.0 copies to
 v0.5.0 from the official GitHub release. The asset-ID download test verified
 11,358,056 bytes against SHA256SUMS. The final live run reached the game's

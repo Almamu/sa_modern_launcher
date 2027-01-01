@@ -13,6 +13,7 @@ void createBundleLink(QString root, QString path);
 QString hashFile(QString path);
 bool safeName(QString name);
 QString assetName(QString tag, QString platform);
+Release discoverAppleSilicon(QJsonObject metadata);
 Release discover(QJsonObject metadata, QString platform);
 bool launch(QString root, QString executable, QString source, bool windowed = false);
 QJsonObject unpack(QString file, QString name, QString dest = {},
