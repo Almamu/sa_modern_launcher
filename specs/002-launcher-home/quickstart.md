@@ -49,7 +49,7 @@ for scale in 1 1.5; do
   mkdir -p "$folder"
   SA_CAPTURE_DIR="$folder" QT_SCALE_FACTOR="$scale" \
     ctest --test-dir build/home -C Release -R '^home_replay$' --no-tests=error --output-on-failure
-  for state in {01..34}; do test -s "$folder/H$state.png" || exit 1; done
+  for state in {1..34}; do test -s "$folder/$(printf 'H%02d.png' "$state")" || exit 1; done
 done
 ```
 
