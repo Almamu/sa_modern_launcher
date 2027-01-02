@@ -10,12 +10,22 @@ desktop-file-validate "$desktop"
 # Bundle the same relocatable libraries for all three variants. Keep graphics
 # drivers, glibc and the display server libraries on the host.
 deploy() {
-  local bin=$1 lib
-  mkdir -p "$bin"/{platforms,tls,lib}
-  cp "$QT_ROOT_DIR"/plugins/platforms/libq{offscreen,xcb}.so "$bin/platforms/"
-  cp "$QT_ROOT_DIR"/plugins/tls/libqopensslbackend.so "$bin/tls/"
+  local bin=$1 lib plugin
+  local deployed=()
+  local plugins=(
+    platforms/libq{offscreen,xcb,wayland-generic,wayland-egl}.so
+    wayland-shell-integration/libxdg-shell.so
+    wayland-decoration-client/libbradient.so
+    wayland-graphics-integration-client/libqt-plugin-wayland-egl.so
+    tls/libqopensslbackend.so
+  )
+  mkdir -p "$bin/lib"
+  for plugin in "${plugins[@]}"; do
+    install -Dm755 "$QT_ROOT_DIR/plugins/$plugin" "$bin/$plugin"
+    deployed+=("$bin/$plugin")
+  done
   printf '[Paths]\nPrefix=.\nPlugins=.\n' > "$bin/qt.conf"
-  LD_LIBRARY_PATH="$QT_ROOT_DIR/lib" ldd "$bin/sa_modern_launcher" "$bin"/{platforms,tls}/*.so > build/dependencies
+  LD_LIBRARY_PATH="$QT_ROOT_DIR/lib" ldd "$bin/sa_modern_launcher" "${deployed[@]}" > build/dependencies
   if grep 'not found' build/dependencies; then exit 1; fi
   while read -r lib; do
     cp -L "$lib" "$bin/lib/$(patchelf --print-soname "$lib")"
@@ -24,7 +34,7 @@ deploy() {
     chmod u+w "$lib"
     patchelf --set-rpath '$ORIGIN' "$lib"
   done
-  for lib in "$bin"/{platforms,tls}/*.so; do
+  for lib in "${deployed[@]}"; do
     chmod u+w "$lib"
     patchelf --set-rpath '$ORIGIN/../lib' "$lib"
   done
@@ -77,10 +87,27 @@ install -Dm644 "$desktop" "$files/share/applications/$id.desktop"
 mkdir -p "$files/share/icons/hicolor/512x512/apps"
 cp "$app/$id.png" "$files/share/icons/hicolor/512x512/apps/$id.png"
 flatpak build-finish --command=sa_modern_launcher --share=network --share=ipc \
-  --socket=x11 --socket=pulseaudio --device=dri --filesystem=home:ro \
+  --socket=wayland --socket=x11 --socket=pulseaudio --device=dri --filesystem=home:ro \
   --filesystem=xdg-download --filesystem=xdg-documents build/flatpak
 flatpak build-export build/repo build/flatpak stable
 flatpak build-bundle --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo \
   build/repo "dist/$prefix-launcher.flatpak" "$id" stable
 flatpak install --user --noninteractive -y "dist/$prefix-launcher.flatpak"
 flatpak run --user --env=QT_QPA_PLATFORM=offscreen "$id" --check-distribution package-managed
+
+# Exercise the shipped plugins and Flatpak socket without an X11 fallback.
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-$(mktemp -d)}
+export WAYLAND_DISPLAY="wayland-$$"
+weston --backend=headless-backend.so --socket="$WAYLAND_DISPLAY" --idle-time=0 &
+weston_pid=$!
+trap 'kill "$weston_pid" 2>/dev/null || true' EXIT
+for _ in {1..100}; do
+  [[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]] && break
+  kill -0 "$weston_pid"
+  sleep 0.1
+done
+test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY"
+export QT_QPA_PLATFORM=wayland
+"$payload/sa_modern_launcher" --check-distribution portable
+"dist/$prefix-launcher.AppImage" --appimage-extract-and-run --check-distribution installed
+flatpak run --user --env=QT_QPA_PLATFORM=wayland "$id" --check-distribution package-managed

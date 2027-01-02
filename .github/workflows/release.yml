@@ -67,7 +67,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libarchive-dev libgl-dev libxkbcommon-dev libxcb-cursor0 libxcb-xinerama0 libxcb-icccm4 libxcb-keysyms1 libxkbcommon-x11-0 patchelf flatpak desktop-file-utils librsvg2-bin file
+          sudo apt-get install -y libarchive-dev libgl-dev libxkbcommon-dev libxcb-cursor0 libxcb-xinerama0 libxcb-icccm4 libxcb-keysyms1 libxkbcommon-x11-0 patchelf flatpak weston desktop-file-utils librsvg2-bin file
       - if: runner.os != 'Windows' || matrix.arch == 'x64'
         uses: jurplel/install-qt-action@v4
         with:
