@@ -1,5 +1,8 @@
 # ![sa_modern launcher](resources/branding/banner.svg)
 
+> [!WARNING]
+> **sa_modern_launcher is experimental.** You may encounter problems installing, updating or launching the game. Keep backups of your saves and mods. If something goes wrong, [report it on GitHub](https://github.com/Almamu/sa_modern_launcher/issues) with your operating system, launcher version and package type.
+
 Read the changelog, choose a [sa_modern GitHub release](https://github.com/Almamu/sa_modern/releases) and press **Play**. The launcher waits for your choice before downloading, installing or starting the game. It verifies the platform archive against SHA256SUMS and keeps the runtime separate from your game data. Bring your own PC game data. A prior sa_modern installation is optional.
 
 ## <img src="resources/branding/launcher.svg" width="28" height="28" alt=""> First launch

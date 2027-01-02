@@ -11,7 +11,7 @@ The **Package launcher** workflow runs on packaging pull requests and manual dis
 
 The Windows jobs build separate native executables. The x86 job builds Qt from source with vcpkg and may take considerably longer on a cold cache. Both installers are per-user. On macOS drag the app out of the disk image into Applications. For portable use, extract the archive to a writable folder before launching.
 
-The AppImage uses installed storage because its mount is read-only. The Linux bundles target Ubuntu 24.04 or compatible glibc and require host graphics drivers. The Flatpak is a standalone bundle for the Freedesktop 25.08 runtime. It can read home folders and write to Documents and Downloads for exports. Grant access to any additional game or export folders in Flatpak settings. The game runs in the same sandbox. Flatpak owns launcher updates. This workflow does not publish to Flathub or a distribution repository.
+The AppImage uses installed storage because its mount is read-only. The Linux bundles include Qt plugins for Wayland and X11. The packaging workflow checks startup on a headless Weston compositor for all three formats. The Linux bundles target Ubuntu 24.04 or compatible glibc and require host graphics drivers. The Flatpak is a standalone bundle for the Freedesktop 25.08 runtime. It can read home folders and write to Documents and Downloads for exports. Grant access to any additional game or export folders in Flatpak settings. The game runs in the same sandbox. Flatpak owns launcher updates. This workflow does not publish to Flathub or a distribution repository.
 
 ## Prepare a stable release
 
